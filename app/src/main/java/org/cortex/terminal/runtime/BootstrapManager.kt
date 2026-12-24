@@ -249,7 +249,10 @@ object BootstrapManager {
      * far (0-100) while it is extracted, from the extracting thread.
      */
     fun installBootstrapFromAssets(context: Context, onProgress: ((Int) -> Unit)? = null): Boolean {
-        val assetName = findBootstrapAsset(context) ?: return false
+        val assetName = findBootstrapAsset(context) ?: run {
+            Log.e(TAG, "No bootstrap archive in APK assets (bootstrap-arm64.tar.zst or bootstrap-arm.tar.zst)")
+            return false
+        }
         // The archive is read from the APK file itself first, and checked against the CRC the APK
         // records for it: on a Xiaomi phone with Android 17 the bytes AssetManager gave were damaged
         // (zstd: "corruption detected"), and the install went on with half a system. AssetManager

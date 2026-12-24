@@ -19,9 +19,12 @@ from pathlib import Path
 
 KOTLIN = Path(__file__).resolve().parents[2] / "app/src/main/java/org/cortex/terminal/emulator/CharWidth.kt"
 
-# Invisible characters that take no cell: zero width space and joiners, the direction marks, the word
-# joiner and invisible operators, the byte order mark, the variation selectors
+# Characters that take no cell: the combining marks of Thai (mai han-akat, the vowels above and
+# below, the tone marks; SARA AM U+0E33 is a spacing character of its own and stays one cell),
+# zero width space and joiners, the direction marks, the word joiner and invisible operators, the
+# byte order mark, the variation selectors
 ZERO = [
+    (0x0E31, 0x0E31), (0x0E34, 0x0E3A), (0x0E47, 0x0E4E),
     (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x2064), (0x2066, 0x206F),
     (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF), (0xE0100, 0xE01EF),
 ]

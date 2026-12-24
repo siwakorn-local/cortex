@@ -122,7 +122,7 @@ internal class ScreenText private constructor(
                     // The cell a wide character did not fit into is not a space of the line
                     if (n > 0 && row.chars[n - 1] == ' ' && rowAt(r + 1).isWideHead(0)) n--
                 } else {
-                    while (n > 0 && row.chars[n - 1] == ' ') n--
+                    while (n > 0 && row.chars[n - 1] == ' ' && row.marksAt(n - 1) == null) n--
                     if (here) n = maxOf(n, at) // the spaces typed before the cursor are there
                 }
                 if (n == 0 && !here && !joined) continue
@@ -130,20 +130,54 @@ internal class ScreenText private constructor(
                     cell(lastRow, lastEnd)
                     sb.append('\n')
                 }
-                for (c in 0 until n) {
+                var c = 0
+                while (c < n) {
                     val ch = row.chars[c]
-                    if (ch == TerminalRow.WIDE_TAIL) continue
+                    if (ch == TerminalRow.WIDE_TAIL) {
+                        c++
+                        continue
+                    }
                     if (here && cursor < 0 && c >= at) cursor = sb.length
-                    cell(r, c)
                     if (ch == TerminalRow.ASTRAL) {
                         val pair = Character.toChars(row.astralAt(c))
+                        cell(r, c)
                         sb.append(pair[0])
                         if (pair.size > 1) {
                             cell(r, c)
                             sb.append(pair[1])
                         }
-                    } else {
+                        row.marksAt(c)?.let { marks ->
+                            for (m in marks) {
+                                cell(r, c)
+                                sb.append(m)
+                            }
+                        }
+                        c++
+                    } else if (Character.isHighSurrogate(ch) && c + 1 < n &&
+                        Character.isLowSurrogate(row.chars[c + 1])
+                    ) {
+                        // An emoji of two cells: both halves before the marks on it
+                        cell(r, c)
                         sb.append(ch)
+                        cell(r, c + 1)
+                        sb.append(row.chars[c + 1])
+                        row.marksAt(c)?.let { marks ->
+                            for (m in marks) {
+                                cell(r, c)
+                                sb.append(m)
+                            }
+                        }
+                        c += 2
+                    } else {
+                        cell(r, c)
+                        sb.append(ch)
+                        row.marksAt(c)?.let { marks ->
+                            for (m in marks) {
+                                cell(r, c)
+                                sb.append(m)
+                            }
+                        }
+                        c++
                     }
                 }
                 if (here && cursor < 0) cursor = sb.length

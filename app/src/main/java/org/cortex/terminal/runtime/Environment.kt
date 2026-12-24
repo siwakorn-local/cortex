@@ -79,6 +79,10 @@ object Environment {
         val terminfo = "$root/usr/share/terminfo"
         val terminfoDirs = "$root/usr/share/terminfo:$root/lib/terminfo:$root/etc/terminfo:/usr/share/terminfo"
 
+        // Thai when the rootfs actually has the Thai locale; C.UTF-8 otherwise (never a locale
+        // that is missing, which makes every program warn and fall back).
+        val locale = localeFor(File(root))
+
         val envList = mutableListOf(
             "TERM=xterm-256color",
             "COLORTERM=truecolor",
@@ -88,8 +92,8 @@ object Environment {
             "PATH=$pathStr",
             "LD_LIBRARY_PATH=$ldPathStr",
             "GLIBC_TUNABLES=glibc.pthread.rseq=0",
-            "LANG=C.UTF-8",
-            "LC_ALL=C.UTF-8",
+            "LANG=$locale",
+            "LC_ALL=$locale",
             "LOCPATH=$root/usr/lib/locale",
             "USER=cortex",
             "LOGNAME=cortex",
@@ -134,6 +138,16 @@ object Environment {
         }
 
         return envList.toTypedArray()
+    }
+
+    /**
+     * The locale a shell is started with: Thai when the rootfs already has th_TH.UTF-8 installed,
+     * otherwise C.UTF-8 (which Cortex's own bootstrap always has). The app never forces a locale
+     * the rootfs does not have.
+     */
+    fun localeFor(root: File): String {
+        val localeDir = File(root, "usr/lib/locale")
+        return if (File(localeDir, "th_TH.UTF-8").exists()) "th_TH.UTF-8" else "C.UTF-8"
     }
 
     /** The multiarch directory name of the rootfs: the app's own architecture is the rootfs's. */

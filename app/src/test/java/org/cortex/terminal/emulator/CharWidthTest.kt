@@ -48,6 +48,23 @@ class CharWidthTest {
         }
     }
 
+
+    @Test
+    fun thaiCombiningMarksTakeNoCellAndSaraAmTakesOne() {
+        // Mai han-akat, the vowels above and below, and the tone marks are drawn on the consonant
+        // before them: wcwidth() gives them 0, so the cursor must not move.
+        for (c in "\u0E31\u0E34\u0E35\u0E36\u0E37\u0E38\u0E39\u0E3A\u0E47\u0E48\u0E49\u0E4A\u0E4B\u0E4C\u0E4D\u0E4E") {
+            assertEquals("U+${c.code.toString(16)}", 0, CharWidth.of(c))
+        }
+        // Thai consonants, spacing vowels and SARA AM (U+0E33) take one cell each
+        for (c in "กขคงจฉชซญดตถทนบปผพฟมยรลวสหอฮะาำ") {
+            assertEquals("U+${c.code.toString(16)}", 1, CharWidth.of(c))
+        }
+        assertEquals(1, CharWidth.of('\u0E33'))
+        assertEquals("a string of Thai text counts cells, not code points", 81,
+            "ภาษาไทย สวัสดีครับ เก่งมาก น้ำ กำลังพัฒนา เก้าอี้ ผู้ใช้ คีย์บอร์ด ปัญหาภาษาไทย ทดสอบสระและวรรณยุกต์".sumOf { CharWidth.of(it) })
+    }
+
     @Test
     fun theTablesAreTheOnesTheScriptMakes() {
         // tests/scripts/gen_char_width.py --check compares them with Unicode's; here, a spot check of

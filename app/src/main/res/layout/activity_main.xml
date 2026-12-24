@@ -31,6 +31,91 @@
             android:layout_height="0dp"
             android:layout_weight="1" />
 
+        <!-- External text input: a normal EditText panel that types into the active session -->
+        <TextView
+            android:id="@+id/btnInputPanelToggle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="32dp"
+            android:gravity="center_vertical"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:text="@string/input_panel_show"
+            android:textColor="@color/cortex_text_muted"
+            android:textSize="12sp"
+            android:background="?attr/selectableItemBackground" />
+
+        <LinearLayout
+            android:id="@+id/inputPanel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone"
+            android:background="@color/cortex_surface"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp">
+
+            <EditText
+                android:id="@+id/inputPanelEdit"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="44dp"
+                android:maxLines="5"
+                android:inputType="textMultiLine|textNoSuggestions"
+                android:gravity="top|start"
+                android:hint="@string/input_panel_hint"
+                android:textColor="@color/cortex_text_primary"
+                android:textColorHint="@color/cortex_text_muted"
+                android:textSize="14sp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp"
+                android:background="@drawable/search_bar_bg" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="4dp">
+
+                <Button
+                    android:id="@+id/inputPanelSend"
+                    style="?android:attr/buttonStyleSmall"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/input_panel_send" />
+
+                <Button
+                    android:id="@+id/inputPanelEnter"
+                    style="?android:attr/buttonStyleSmall"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/input_panel_enter" />
+
+                <Button
+                    android:id="@+id/inputPanelClear"
+                    style="?android:attr/buttonStyleSmall"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/input_panel_clear" />
+
+                <CheckBox
+                    android:id="@+id/inputPanelKeep"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/input_panel_keep"
+                    android:textColor="@color/cortex_text_muted"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+
         <View
             android:id="@+id/keysDivider"
             android:layout_width="match_parent"

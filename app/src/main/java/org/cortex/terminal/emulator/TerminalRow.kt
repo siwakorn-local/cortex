@@ -31,6 +31,56 @@ class TerminalRow(val cols: Int) {
     var hasWide: Boolean = false
         private set
 
+    /**
+     * Combining marks drawn on the character of a cell (Thai vowels, tone marks and the like), by
+     * column. Allocated lazily like [links]: rows without any pay a single null reference. A mark
+     * takes no cell of its own, so it lives with the base character it is drawn on and follows it
+     * when cells move.
+     */
+    private var marks: Array<CharArray?>? = null
+
+    /** Whether the row has (or had) a combining mark, for the fast paths that copy plain text. */
+    var hasMarks: Boolean = false
+        private set
+
+    /** The combining marks of the cell at [col], without the base character; null when there are none. */
+    fun marksAt(col: Int): CharArray? {
+        val m = marks ?: return null
+        return if (col in m.indices) m[col] else null
+    }
+
+    /** Puts [mark], which takes no cell, on the character in the cell at [col]. */
+    fun appendMark(col: Int, mark: Char) {
+        if (col !in 0 until cols) return
+        if (chars[col] == WIDE_TAIL) return
+        var m = marks
+        if (m == null) {
+            m = arrayOfNulls(cols)
+            marks = m
+        }
+        val old = m[col]
+        val out = if (old == null) {
+            charArrayOf(mark)
+        } else {
+            val a = CharArray(old.size + 1)
+            System.arraycopy(old, 0, a, 0, old.size)
+            a[old.size] = mark
+            a
+        }
+        m[col] = out
+        hasMarks = true
+    }
+
+    private fun clearMarkAt(i: Int) {
+        val m = marks ?: return
+        if (i in m.indices) m[i] = null
+    }
+
+    private fun clearMarksIn(from: Int, to: Int) {
+        val m = marks ?: return
+        for (i in from until to) if (i in m.indices) m[i] = null
+    }
+
     /** Whether the cell at [col] is the second cell of a wide character. */
     fun isTail(col: Int): Boolean {
         if (col <= 0 || col >= cols) return false
@@ -72,6 +122,7 @@ class TerminalRow(val cols: Int) {
         chars[i] = ' '
         styles[i] = 0
         setLink(i, null)
+        clearMarkAt(i)
     }
 
     /** Blanks the halves of wide characters that are left without the other half (after cells moved). */
@@ -182,6 +233,8 @@ class TerminalRow(val cols: Int) {
         hasUrlFlags = false
         links = null
         astral = null
+        marks = null
+        hasMarks = false
         isWrapped = false
         hasWide = false
     }
@@ -198,6 +251,7 @@ class TerminalRow(val cols: Int) {
             isSearchCurrent[col] = false
             isUrlLink[col] = false
             setLink(col, link)
+            clearMarkAt(col)
         }
     }
 
@@ -211,6 +265,7 @@ class TerminalRow(val cols: Int) {
         hasWide = true
         chars[col] = head
         chars[col + 1] = tail
+        clearMarksIn(col, col + 2)
         for (i in col..col + 1) {
             fgColors[i] = fg
             bgColors[i] = bg
@@ -229,6 +284,7 @@ class TerminalRow(val cols: Int) {
         if (from >= to) return
         if (hasWide) breakWideAround(from, to)
         System.arraycopy(src, srcPos + (from - col), chars, from, to - from)
+        clearMarksIn(from, to)
         fgColors.fill(fg, from, to)
         bgColors.fill(bg, from, to)
         styles.fill(style, from, to)
@@ -286,6 +342,16 @@ class TerminalRow(val cols: Int) {
             System.arraycopy(otherAstral, 0, copy, 0, minOf(cols, otherAstral.size))
             astral = copy
         }
+        val otherMarks = other.marks
+        if (otherMarks == null) {
+            marks = null
+            hasMarks = false
+        } else {
+            val copy = arrayOfNulls<CharArray>(cols)
+            for (i in 0 until minOf(cols, otherMarks.size)) copy[i] = otherMarks[i]?.copyOf()
+            marks = copy
+            hasMarks = other.hasMarks
+        }
         isWrapped = other.isWrapped
         // A row that is narrower cuts a wide character at its edge in two: nothing of it is left
         if (cols > 0 && other.cols > cols && other.isWideHead(cols - 1)) blankCell(cols - 1)
@@ -302,6 +368,7 @@ class TerminalRow(val cols: Int) {
             System.arraycopy(styles, startCol + clampedCount, styles, startCol, shiftCount)
             links?.let { System.arraycopy(it, startCol + clampedCount, it, startCol, shiftCount) }
             astral?.let { System.arraycopy(it, startCol + clampedCount, it, startCol, shiftCount) }
+            marks?.let { System.arraycopy(it, startCol + clampedCount, it, startCol, shiftCount) }
             // The marks of the search and of the links move with the characters they are on
             System.arraycopy(isSearchMatch, startCol + clampedCount, isSearchMatch, startCol, shiftCount)
             System.arraycopy(isSearchCurrent, startCol + clampedCount, isSearchCurrent, startCol, shiftCount)
@@ -317,6 +384,7 @@ class TerminalRow(val cols: Int) {
             isSearchCurrent[i] = false
             isUrlLink[i] = false
             links?.let { l -> if (i in l.indices) l[i] = null }
+            clearMarkAt(i)
         }
         if (hasWide) removeBrokenWide()
     }
@@ -332,6 +400,7 @@ class TerminalRow(val cols: Int) {
             System.arraycopy(styles, startCol, styles, startCol + clampedCount, shiftCount)
             links?.let { System.arraycopy(it, startCol, it, startCol + clampedCount, shiftCount) }
             astral?.let { System.arraycopy(it, startCol, it, startCol + clampedCount, shiftCount) }
+            marks?.let { System.arraycopy(it, startCol, it, startCol + clampedCount, shiftCount) }
             System.arraycopy(isSearchMatch, startCol, isSearchMatch, startCol + clampedCount, shiftCount)
             System.arraycopy(isSearchCurrent, startCol, isSearchCurrent, startCol + clampedCount, shiftCount)
             System.arraycopy(isUrlLink, startCol, isUrlLink, startCol + clampedCount, shiftCount)
@@ -345,8 +414,15 @@ class TerminalRow(val cols: Int) {
             isSearchCurrent[i] = false
             isUrlLink[i] = false
             links?.let { l -> if (i in l.indices) l[i] = null }
+            clearMarkAt(i)
         }
         if (hasWide) removeBrokenWide()
+    }
+
+    /** Appends the combining marks of the cell at [i], if it has any. */
+    private fun appendMarks(sb: StringBuilder, i: Int) {
+        val m = marksAt(i) ?: return
+        sb.append(m)
     }
 
     /** Appends the characters of the cells from [from] until [to] to [sb]: a wide character once. */
@@ -354,26 +430,45 @@ class TerminalRow(val cols: Int) {
         val start = from.coerceAtLeast(0)
         val end = to.coerceAtMost(cols)
         if (start >= end) return
-        if (!hasWide) {
+        if (!hasWide && !hasMarks) {
             sb.append(chars, start, end - start)
             return
         }
-        for (i in start until end) {
+        var i = start
+        while (i < end) {
             val ch = chars[i]
-            if (ch == ASTRAL) sb.appendCodePoint(astralAt(i)) else if (ch != WIDE_TAIL) sb.append(ch)
+            if (ch == ASTRAL) {
+                sb.appendCodePoint(astralAt(i))
+                appendMarks(sb, i)
+            } else if (Character.isHighSurrogate(ch) && i + 1 < end && Character.isLowSurrogate(chars[i + 1])) {
+                // An emoji of two cells: both halves first, then the marks on it
+                sb.append(ch)
+                sb.append(chars[i + 1])
+                appendMarks(sb, i)
+                i++
+            } else if (ch != WIDE_TAIL) {
+                sb.append(ch)
+                appendMarks(sb, i)
+            }
+            i++
         }
     }
 
     fun getText(): String {
         var lastNonSpace = cols - 1
-        while (lastNonSpace >= 0 && chars[lastNonSpace] == ' ') {
+        while (lastNonSpace >= 0 && chars[lastNonSpace] == ' ' && !hasMarksAt(lastNonSpace)) {
             lastNonSpace--
         }
         if (lastNonSpace < 0) return ""
-        if (!hasWide) return String(chars, 0, lastNonSpace + 1)
+        if (!hasWide && !hasMarks) return String(chars, 0, lastNonSpace + 1)
         val sb = StringBuilder(lastNonSpace + 1)
         appendText(sb, 0, lastNonSpace + 1)
         return sb.toString()
+    }
+
+    private fun hasMarksAt(col: Int): Boolean {
+        val m = marksAt(col) ?: return false
+        return m.isNotEmpty()
     }
 
     /**
@@ -381,17 +476,38 @@ class TerminalRow(val cols: Int) {
      * cells and one character. Null while the row has none, when the character at i is in column i.
      */
     fun textColumns(): IntArray? {
-        if (!hasWide) return null
+        if (!hasWide && !hasMarks) return null
         var lastNonSpace = cols - 1
-        while (lastNonSpace >= 0 && chars[lastNonSpace] == ' ') lastNonSpace--
+        while (lastNonSpace >= 0 && chars[lastNonSpace] == ' ' && !hasMarksAt(lastNonSpace)) lastNonSpace--
         // A character of the supplementary planes is two characters of the text, in one cell
-        val out = IntArray((lastNonSpace + 1) * 2)
+        var out = IntArray((lastNonSpace + 1) * 2)
         var n = 0
-        for (i in 0..lastNonSpace) {
+        fun add(col: Int) {
+            if (n == out.size) out = out.copyOf(out.size * 2)
+            out[n++] = col
+        }
+        fun addMarks(col: Int) {
+            val m = marksAt(col) ?: return
+            for (k in m.indices) add(col)
+        }
+        var i = 0
+        while (i <= lastNonSpace) {
             val ch = chars[i]
-            if (ch == WIDE_TAIL) continue
-            out[n++] = i
-            if (ch == ASTRAL) out[n++] = i
+            if (ch == WIDE_TAIL) { i++; continue }
+            if (ch == ASTRAL) {
+                add(i)
+                add(i)
+                addMarks(i)
+            } else if (Character.isHighSurrogate(ch) && i + 1 <= lastNonSpace && Character.isLowSurrogate(chars[i + 1])) {
+                add(i)
+                add(i + 1)
+                addMarks(i)
+                i++
+            } else {
+                add(i)
+                addMarks(i)
+            }
+            i++
         }
         return out.copyOf(n)
     }

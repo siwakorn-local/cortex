@@ -217,4 +217,42 @@ class TerminalImeTest {
         assertTrue(view.onKeyMultiple(KeyEvent.KEYCODE_UNKNOWN, 0, multi))
         assertEquals("한글", sent.toString(Charsets.UTF_8.name()))
     }
+
+    @Test
+    fun thaiCompositionKeepsMarksAndReplacesChangedOnesWithBackspace() {
+        val ic = view.onCreateInputConnection(EditorInfo())
+        sent.reset()
+        assertTrue(ic.setComposingText("ก", 1))
+        assertTrue(ic.setComposingText("กั", 1))
+        // The vowel changes from mai han-akat to sara i: the old mark is deleted and the new one typed
+        assertTrue(ic.setComposingText("กิ", 1))
+        assertTrue(ic.commitText("กิน", 1))
+        val bytes = sent.toString(Charsets.UTF_8.name())
+        assertEquals("the unchanged consonant is not typed twice", "กั\u007fิน", bytes)
+        assertEquals("the line editor ends up with the Thai word", "กิน", applyDeletes(bytes))
+    }
+
+    @Test
+    fun thaiCommitKeepsTheWholeWordAndItsMarks() {
+        val ic = view.onCreateInputConnection(EditorInfo())
+        sent.reset()
+        assertTrue(ic.setComposingText("ภา", 1))
+        assertTrue(ic.commitText("ภาษาไทย", 1))
+        val bytes = sent.toString(Charsets.UTF_8.name())
+        assertEquals("committing the composed prefix does not retype it", "ภาษาไทย", bytes)
+        assertEquals("the line editor has the whole Thai word", "ภาษาไทย", applyDeletes(bytes))
+    }
+
+    @Test
+    fun deletingDuringThaiCompositionDeletesOneCodePoint() {
+        val ic = view.onCreateInputConnection(EditorInfo())
+        sent.reset()
+        assertTrue(ic.setComposingText("กำลัง", 1))
+        assertTrue(ic.deleteSurroundingText(1, 0))
+        // The last character (ngo) is deleted, the base and the marks before it stay
+        assertEquals("กำลัง\u007f", sent.toString(Charsets.UTF_8.name()))
+        // Finishing keeps what is still composed where it is
+        assertTrue(ic.finishComposingText())
+        assertEquals("กำลั", applyDeletes(sent.toString(Charsets.UTF_8.name())))
+    }
 }

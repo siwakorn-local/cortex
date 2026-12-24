@@ -144,7 +144,7 @@ class TerminalBuffer(var rows: Int, var cols: Int, private val maxHistory: Int =
 
     /** A cell that shows nothing: a space without background, underline, inverse video or link. */
     private fun isBlankCell(row: TerminalRow, c: Int): Boolean =
-        row.chars[c] == ' ' && row.bgColors[c] == TerminalColor.DEFAULT_BG &&
+        row.chars[c] == ' ' && row.marksAt(c) == null && row.bgColors[c] == TerminalColor.DEFAULT_BG &&
             (row.styles[c].toInt() and 6) == 0 && row.linkAt(c) == null
 
     /** Number of cells up to the last one that shows something. */
@@ -268,6 +268,7 @@ class TerminalBuffer(var rows: Int, var cols: Int, private val maxHistory: Int =
                 } else {
                     row.setChar(col, ch, from.fgColors[srcCol], from.bgColors[srcCol], from.styles[srcCol], from.linkAt(srcCol))
                 }
+                from.marksAt(srcCol)?.let { marks -> for (mark in marks) row.appendMark(col, mark) }
                 // The column left empty before a wide character that went to the next row
                 if (col == 0 && posRow[n] > 0 && newCols >= 2 && n > 0 && posCol[n - 1] == newCols - 2 && posRow[n - 1] == posRow[n] - 1) {
                     newRowsOfLine[posRow[n] - 1].setChar(newCols - 1, TerminalRow.WIDE_TAIL, from.fgColors[srcCol], from.bgColors[srcCol], 0)
@@ -346,11 +347,35 @@ class TerminalBuffer(var rows: Int, var cols: Int, private val maxHistory: Int =
     var wideCharacters = true
 
     fun writeChar(c: Char) {
-        if (wideCharacters && c.code >= CharWidth.FIRST_NOT_NARROW) {
+        if (wideCharacters && (c.code >= CharWidth.FIRST_NOT_NARROW || CharWidth.isZero(c.code))) {
             writeRun(charArrayOf(c), 0, 1)
         } else {
             writeCell(c)
         }
+    }
+
+    /**
+     * A combining mark at the cursor: it takes no cell, so it is put on the character before the
+     * cursor (on the head of a wide character; at the end of the previous row when the line wrapped
+     * onto this one). The cursor does not move, as wcwidth() says it takes no column.
+     */
+    private fun writeCombining(c: Char) {
+        if (cols <= 0 || rows <= 0) return
+        val r = cursorRow.coerceIn(0, rows - 1)
+        val row = screen[r]
+        var target = if (isWrapPending) cursorCol else cursorCol - 1
+        if (target < 0) {
+            if (r > 0 && screen[r - 1].isWrapped) {
+                val prev = screen[r - 1]
+                var pc = prev.cols - 1
+                if (pc >= 0 && prev.isTail(pc)) pc--
+                if (pc in 0 until prev.cols) prev.appendMark(pc, c)
+            }
+            return
+        }
+        if (target >= cols) target = cols - 1
+        if (row.isTail(target) && target > 0) target--
+        row.appendMark(target, c)
     }
 
     /** One character that takes one cell, at the cursor. */
@@ -385,7 +410,7 @@ class TerminalBuffer(var rows: Int, var cols: Int, private val maxHistory: Int =
         var i = start
         while (i < end) {
             var j = i
-            while (j < end && src[j].code < CharWidth.FIRST_NOT_NARROW) j++
+            while (j < end && src[j].code < CharWidth.FIRST_NOT_NARROW && !CharWidth.isZero(src[j].code)) j++
             if (j > i) {
                 writeNarrow(src, i, j)
                 i = j
@@ -453,7 +478,10 @@ class TerminalBuffer(var rows: Int, var cols: Int, private val maxHistory: Int =
             return start + 1
         }
         when (CharWidth.of(c)) {
-            0 -> return start + 1
+            0 -> {
+                writeCombining(c)
+                return start + 1
+            }
             2 -> {
                 writeWide(c, TerminalRow.WIDE_TAIL)
                 return start + 1
@@ -817,7 +845,7 @@ class TerminalBuffer(var rows: Int, var cols: Int, private val maxHistory: Int =
                 row.appendText(sb, cStart, cEnd + 1)
             } else {
                 var lastChar = cEnd
-                while (lastChar >= cStart && row.chars[lastChar] == ' ') {
+                while (lastChar >= cStart && row.chars[lastChar] == ' ' && row.marksAt(lastChar) == null) {
                     lastChar--
                 }
                 row.appendText(sb, cStart, lastChar + 1)

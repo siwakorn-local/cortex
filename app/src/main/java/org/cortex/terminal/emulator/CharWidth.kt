@@ -9,7 +9,10 @@ package org.cortex.terminal.emulator
  *
  * The tables are made by tests/scripts/gen_char_width.py from Unicode 15.1's East Asian Width (W and F
  * are wide). A character of an ambiguous width (the Greek letters, the box-drawing lines) is one cell,
- * as in a terminal with a Western locale. Combining accents are left as they are: one cell each.
+ * as in a terminal with a Western locale. Combining marks (Unicode categories Mn, Mc and Me, which
+ * includes Thai mai han-akat, the Thai vowels above and below, and the tone marks) take no cell of
+ * their own: they are drawn on the character before them, and the cursor stays on that character.
+ * SARA AM (U+0E33) is a spacing vowel of its own and takes one cell.
  */
 object CharWidth {
 
@@ -18,7 +21,7 @@ object CharWidth {
 
     /** The number of cells [cp] (a code point) takes: 0, 1 or 2. */
     fun of(cp: Int): Int {
-        if (cp < FIRST_NOT_NARROW) return 1
+        if (cp < FIRST_NOT_NARROW) return if (isZero(cp)) 0 else 1
         // The box-drawing and block characters of full-screen programs: the most common above the line
         if (cp in 0x2500..0x259F) return 1
         if (inTable(WIDE, cp)) return 2
@@ -27,7 +30,13 @@ object CharWidth {
     }
 
     /** The number of cells of the character [c] of the Basic Multilingual Plane; a surrogate is not one. */
-    fun of(c: Char): Int = if (c.code < FIRST_NOT_NARROW) 1 else of(c.code)
+    fun of(c: Char): Int = of(c.code)
+
+    /** Whether [cp] takes no cell of its own: an invisible format character or a combining mark. */
+    fun isZero(cp: Int): Boolean {
+        if (cp < 0x0E31) return false
+        return inTable(ZERO, cp)
+    }
 
     /** Whether [cp] is in one of the ranges (low, high pairs, sorted) of [table]. */
     private fun inTable(table: IntArray, cp: Int): Boolean {
@@ -78,7 +87,8 @@ object CharWidth {
     )
 
     private val ZERO = intArrayOf(
-        0x200B, 0x200F, 0x202A, 0x202E, 0x2060, 0x2064, 0x2066, 0x206F,
-        0xFE00, 0xFE0F, 0xFEFF, 0xFEFF, 0xE0100, 0xE01EF
+        0xE31, 0xE31, 0xE34, 0xE3A, 0xE47, 0xE4E, 0x200B, 0x200F,
+        0x202A, 0x202E, 0x2060, 0x2064, 0x2066, 0x206F, 0xFE00, 0xFE0F,
+        0xFEFF, 0xFEFF, 0xE0100, 0xE01EF
     )
 }

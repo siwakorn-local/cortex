@@ -164,4 +164,16 @@
     <string name="pref_update_prompt_title">Notify at startup</string>
     <string name="pref_update_prompt_summary">When a new version is out, offer it every time Cortex opens</string>
     <string name="pref_update_check_summary">Installed version: %1$s</string>
+
+    <!-- External text input panel (Milestone 1). English-only for now: these are not part of the
+         translated UI yet, so check-translations.py does not expect them in every locale. -->
+    <string name="input_panel_show" translatable="false">Text input panel ▸</string>
+    <string name="input_panel_hide" translatable="false">Text input panel ▾</string>
+    <string name="input_panel_hint" translatable="false">Type text to send to the active session</string>
+    <string name="input_panel_send" translatable="false">Send</string>
+    <string name="input_panel_enter" translatable="false">Enter</string>
+    <string name="input_panel_clear" translatable="false">Clear</string>
+    <string name="input_panel_keep" translatable="false">Keep after Send</string>
+    <string name="input_panel_multiline_title" translatable="false">Send several lines?</string>
+    <string name="input_panel_multiline_message" translatable="false">This program has not enabled bracketed paste. Line breaks will be sent as spaces (one line), and nothing is run until you press Enter. Send anyway?</string>
 </resources>

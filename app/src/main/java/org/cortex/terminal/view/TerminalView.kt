@@ -219,6 +219,12 @@ class TerminalView @JvmOverloads constructor(
         fontFeatureSettings = "'liga' 0, 'clig' 0, 'calt' 0, 'kern' 0"
     }
 
+    /** Thai characters and combining marks: a font with Thai shaping so marks sit on their base. */
+    private val thaiPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** Reused when drawing a base character together with the combining marks on it. */
+    private var clusterChars = CharArray(16)
+
     private val bgPaint = Paint()
     private val cursorPaint = Paint().apply {
         color = TerminalColor.CURSOR_COLOR
@@ -612,6 +618,12 @@ class TerminalView @JvmOverloads constructor(
         } catch (_: Exception) {
             Typeface.MONOSPACE
         }
+        thaiPaint.typeface = try {
+            Typeface.createFromAsset(context.assets, "fonts/NotoSansThai-Regular.ttf")
+        } catch (_: Exception) {
+            textPaint.typeface
+        }
+        thaiPaint.textSize = textPaint.textSize
         measureCharDimensions()
     }
 
@@ -626,6 +638,7 @@ class TerminalView @JvmOverloads constructor(
         terminalTextSizeSp = sp
         val px = sp * resources.displayMetrics.density * resources.configuration.fontScale
         textPaint.textSize = px
+        thaiPaint.textSize = px
         measureCharDimensions()
         updateTerminalDimensions()
         invalidate()
@@ -774,15 +787,19 @@ class TerminalView @JvmOverloads constructor(
 
                             // Draw inverse char on cursor
                             val char = if (col in 0 until row.chars.size) row.chars[col] else ' '
-                            if (char != ' ' && char != TerminalRow.WIDE_TAIL) {
+                            if ((char != ' ' || row.marksAt(col) != null) && char != TerminalRow.WIDE_TAIL) {
                                 // Not bold or underlined as the last cell drawn was
                                 setTextPaint(TerminalColor.DEFAULT_BG, bold = false, underline = false)
+                                val marks = row.marksAt(col)
                                 if (char == TerminalRow.ASTRAL) {
-                                    drawAstral(canvas, row.astralAt(col), cursorX, cursorY, cursorY + charBaseline, TerminalColor.DEFAULT_BG)
+                                    if (marks != null) drawCluster(canvas, row, col, cursorX, cursorY + charBaseline, 1)
+                                    else drawAstral(canvas, row.astralAt(col), cursorX, cursorY, cursorY + charBaseline, TerminalColor.DEFAULT_BG)
                                 } else if (wide) {
-                                    drawWide(canvas, row.chars, col, cursorY + charBaseline)
+                                    if (marks != null) drawCluster(canvas, row, col, cursorX, cursorY + charBaseline, 2)
+                                    else drawWide(canvas, row.chars, col, cursorY + charBaseline)
                                 } else if (!Character.isSurrogate(char)) {
-                                    canvas.drawText(row.chars, col, 1, cursorX, cursorY + charBaseline, textPaint)
+                                    if (marks != null || isThai(char.code)) drawCluster(canvas, row, col, cursorX, cursorY + charBaseline, 1)
+                                    else canvas.drawText(row.chars, col, 1, cursorX, cursorY + charBaseline, textPaint)
                                 }
                             }
                         }
@@ -892,6 +909,58 @@ class TerminalView @JvmOverloads constructor(
         textPaint.color = color
         textPaint.isFakeBoldText = bold
         textPaint.isUnderlineText = underline
+        thaiPaint.color = color
+        thaiPaint.isFakeBoldText = bold
+        thaiPaint.isUnderlineText = underline
+    }
+
+    private fun isThai(cp: Int): Boolean = cp in 0x0E00..0x0E7F
+
+    /**
+     * Draws the character of the cell [c] and the combining marks on it as one cluster, in the Thai
+     * font when it is Thai (or the marks are), else in the terminal font, over [cells] cells. The
+     * cluster is shaped as one text so a vowel or tone mark is placed over its base consonant.
+     */
+    private fun drawCluster(canvas: Canvas, row: TerminalRow, c: Int, x: Float, baseline: Float, cells: Int) {
+        val ch = row.chars[c]
+        var thai = false
+        var n = 0
+        fun put(cp: Int) {
+            val count = Character.charCount(cp)
+            if (n + count > clusterChars.size) {
+                clusterChars = clusterChars.copyOf(maxOf(clusterChars.size * 2, n + count + 8))
+            }
+            Character.toChars(cp, clusterChars, n)
+            n += count
+        }
+        if (ch == TerminalRow.ASTRAL) {
+            val cp = row.astralAt(c)
+            put(cp)
+            if (isThai(cp)) thai = true
+        } else if (cells == 2 && Character.isHighSurrogate(ch) && c + 1 < row.cols &&
+            Character.isLowSurrogate(row.chars[c + 1])
+        ) {
+            put(Character.toCodePoint(ch, row.chars[c + 1]))
+        } else if (ch != TerminalRow.WIDE_TAIL) {
+            put(ch.code)
+            if (isThai(ch.code)) thai = true
+        }
+        row.marksAt(c)?.forEach { mark ->
+            put(mark.code)
+            if (isThai(mark.code)) thai = true
+        }
+        if (n == 0) return
+        val paint = if (thai) thaiPaint else textPaint
+        val room = cells * charWidth
+        val width = paint.measureText(clusterChars, 0, n)
+        if (width > room + 0.5f) {
+            canvas.save()
+            canvas.scale(room / width, 1f, x, baseline)
+            canvas.drawText(clusterChars, 0, n, x, baseline, paint)
+            canvas.restore()
+        } else {
+            canvas.drawText(clusterChars, 0, n, x, baseline, paint)
+        }
     }
 
     private fun drawRowText(canvas: Canvas, row: TerminalRow, bufferRow: Int, n: Int, y: Float, sel: IntArray?) {
@@ -902,8 +971,8 @@ class TerminalView @JvmOverloads constructor(
             val ch = chars[c]
             val selected = isSelected(sel, bufferRow, c)
             // A space shows nothing unless it is underlined (then it is drawn below, on its own, with
-            // its underline) or, outside the selection, part of a link.
-            if (ch == ' ' && (row.styles[c].toInt() and 2) == 0) {
+            // its underline), carries combining marks, or, outside the selection, is part of a link.
+            if (ch == ' ' && (row.styles[c].toInt() and 2) == 0 && row.marksAt(c) == null) {
                 if (!selected && isLinkCell(row, c)) {
                     canvas.drawLine(c * charWidth, y + charHeight - 3f, (c + 1) * charWidth, y + charHeight - 3f, linkUnderlinePaint)
                 }
@@ -922,14 +991,28 @@ class TerminalView @JvmOverloads constructor(
             val bold = (row.styles[c].toInt() and 1) != 0
             val underline = cellUnderlined(row, c, selected)
             setTextPaint(color, bold, underline)
+            val marks = row.marksAt(c)
             if (ch == TerminalRow.ASTRAL) {
-                drawAstral(canvas, row.astralAt(c), c * charWidth, y, baseline, color)
+                if (marks != null) {
+                    drawCluster(canvas, row, c, c * charWidth, baseline, 1)
+                } else {
+                    drawAstral(canvas, row.astralAt(c), c * charWidth, y, baseline, color)
+                }
                 c++
                 continue
             }
             if (row.hasWide && row.isWideHead(c)) {
-                drawWide(canvas, chars, c, baseline)
+                if (marks != null) {
+                    drawCluster(canvas, row, c, c * charWidth, baseline, 2)
+                } else {
+                    drawWide(canvas, chars, c, baseline)
+                }
                 c += 2
+                continue
+            }
+            if (marks != null || isThai(ch.code)) {
+                drawCluster(canvas, row, c, c * charWidth, baseline, 1)
+                c++
                 continue
             }
             if (!isFixedPitch || ch.code !in 0x21..0x7e) {
@@ -944,6 +1027,7 @@ class TerminalView @JvmOverloads constructor(
             while (end < n) {
                 val next = chars[end]
                 val nextSelected = isSelected(sel, bufferRow, end)
+                if (row.marksAt(end) != null) break
                 if (next == ' ') {
                     if (underline || (row.styles[end].toInt() and 2) != 0 || (!nextSelected && isLinkCell(row, end))) break
                 } else {

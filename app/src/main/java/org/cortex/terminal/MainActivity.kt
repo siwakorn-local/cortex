@@ -25,6 +25,7 @@ import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import org.cortex.terminal.databinding.ActivityMainBinding
+import org.cortex.terminal.input.ExternalInput
 import org.cortex.terminal.runtime.BootstrapManager
 import org.cortex.terminal.runtime.Environment
 import org.cortex.terminal.service.CortexService
@@ -181,6 +182,7 @@ class MainActivity : AppCompatActivity() {
             android.util.Log.e("MainActivity", "CortexService.start failed", e)
         }
         sessionManager = CortexService.getOrCreateSessionManager(this)
+        setupInputPanel()
 
         sessionAdapter = SessionAdapter(
             sessionManager = sessionManager,
@@ -350,6 +352,75 @@ class MainActivity : AppCompatActivity() {
                 terminalView.showKeyboard()
             }
         }
+    }
+
+    /**
+     * The external text input panel: a normal multiline EditText whose text is typed into the
+     * active session only (no second shell, no clipboard, no shell interpolation). Send sends the
+     * text without Enter; Enter sends a carriage return; Clear empties the field. In bracketed paste
+     * mode lines are kept inside the bracket; otherwise multiline text is warned about and flattened.
+     */
+    private fun setupInputPanel() {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(this)
+        val edit = binding.inputPanelEdit
+        val panel = binding.inputPanel
+        val toggle = binding.btnInputPanelToggle
+        val keep = binding.inputPanelKeep
+        keep.isChecked = prefs.getBoolean("input_panel_keep", false)
+        keep.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean("input_panel_keep", checked).apply()
+        }
+        fun setExpanded(expanded: Boolean, focus: Boolean) {
+            panel.visibility = if (expanded) View.VISIBLE else View.GONE
+            toggle.setText(if (expanded) R.string.input_panel_hide else R.string.input_panel_show)
+            prefs.edit().putBoolean("input_panel_expanded", expanded).apply()
+            if (expanded && focus) {
+                edit.requestFocus()
+                val imm = getSystemService(INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+                imm?.showSoftInput(edit, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+            }
+        }
+        setExpanded(prefs.getBoolean("input_panel_expanded", false), focus = false)
+        toggle.setOnClickListener { setExpanded(panel.visibility != View.VISIBLE, focus = true) }
+        binding.inputPanelClear.setOnClickListener { edit.setText("") }
+        binding.inputPanelEnter.setOnClickListener {
+            val session = activeInputSession() ?: return@setOnClickListener
+            session.write("\r")
+        }
+        binding.inputPanelSend.setOnClickListener {
+            val text = edit.text?.toString() ?: ""
+            if (text.isEmpty()) return@setOnClickListener
+            val session = activeInputSession() ?: return@setOnClickListener
+            val bracketed = session.emulator.isBracketedPasteMode
+            fun sendNow() {
+                // The active session may have changed while the confirmation was up
+                if (activeInputSession() !== session) return
+                val payload = ExternalInput.payload(
+                    text,
+                    if (bracketed) session.emulator::bracketedPaste else null,
+                    terminalView::sanitizePastedText
+                ) ?: return
+                session.write(payload)
+                if (!keep.isChecked) edit.setText("")
+            }
+            if (!bracketed && ExternalInput.hasLineBreak(text)) {
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.input_panel_multiline_title)
+                    .setMessage(R.string.input_panel_multiline_message)
+                    .setPositiveButton(R.string.input_panel_send) { _, _ -> sendNow() }
+                    .setNegativeButton(R.string.cancel, null)
+                    .showInChrome()
+            } else {
+                sendNow()
+            }
+        }
+    }
+
+    /** The session on screen and selected, when it is still running; never another session. */
+    private fun activeInputSession(): TerminalSession? {
+        val session = terminalView.session ?: return null
+        if (!session.isRunning || sessionManager.currentSession !== session) return null
+        return session
     }
 
     /** Ends session [index], after asking when it is the last one (that ends Cortex). */
@@ -532,6 +603,9 @@ class MainActivity : AppCompatActivity() {
         binding.bottomBarContainer.setBackgroundColor(p.bar)
         extraKeysView.applyPalette()
         searchBar.applyPalette()
+        binding.inputPanel.setBackgroundColor(p.bar)
+        binding.btnInputPanelToggle.setTextColor(p.textDim)
+        binding.inputPanelKeep.setTextColor(p.textDim)
 
         binding.keysDivider.setBackgroundColor(p.outline)
 

@@ -1956,6 +1956,9 @@ class TerminalView @JvmOverloads constructor(
                 if (composingText.isEmpty() && spaces !in IME_SPACES / 2..IME_SPACES * 4) spaces = IME_SPACES
             }
 
+            private fun imeDebug(s: String): String =
+                s.map { Integer.toHexString(it.code) }.joinToString(" ")
+
             private fun commonPrefixChars(a: String, b: String): Int {
                 var i = 0
                 while (i < a.length && i < b.length) {
@@ -2094,6 +2097,7 @@ class TerminalView @JvmOverloads constructor(
             }
 
             override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                android.util.Log.d("CortexIme", "commitText prev=[" + imeDebug(composingText.toString()) + "] text=[" + imeDebug(text?.toString() ?: "") + "]")
                 // Nothing committed over a selection is how a keyboard deletes it
                 if (text.isNullOrEmpty() && composingText.isEmpty() && deleteSelection()) {
                     lineIsBack()
@@ -2154,6 +2158,7 @@ class TerminalView @JvmOverloads constructor(
             override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
                 clearSelection()
                 val prev = composingText.toString()
+                android.util.Log.d("CortexIme", "setComposingText prev=[" + imeDebug(prev) + "] text=[" + imeDebug(text?.toString() ?: "") + "]")
                 val str = text?.toString() ?: ""
                 replaceComposingWith(prev, str)
                 composingText.setLength(0)
@@ -2183,6 +2188,7 @@ class TerminalView @JvmOverloads constructor(
             }
 
             override fun finishComposingText(): Boolean {
+                android.util.Log.d("CortexIme", "finishComposingText composing=[" + imeDebug(composingText.toString()) + "]")
                 // What was composed stays where it is: the cursor does not move
                 keepComposed()
                 lineIsBack()
@@ -2190,6 +2196,7 @@ class TerminalView @JvmOverloads constructor(
             }
 
             override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+                android.util.Log.d("CortexIme", "deleteSurroundingText before=" + beforeLength + " after=" + afterLength + " composing=[" + imeDebug(composingText.toString()) + "]")
                 if (deleteSelection()) {
                     keepComposed() // what the keyboard composed is where it was to the keyboard
                     lineIsBack()
@@ -2228,6 +2235,7 @@ class TerminalView @JvmOverloads constructor(
             }
 
             override fun sendKeyEvent(event: KeyEvent): Boolean {
+                android.util.Log.d("CortexIme", "sendKeyEvent action=" + event.action + " code=" + event.keyCode + " meta=" + event.metaState + " unicode=" + Integer.toHexString(event.getUnicodeChar(event.metaState)))
                 if (event.action == KeyEvent.ACTION_DOWN) {
                     val code = event.keyCode
                     if (code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {

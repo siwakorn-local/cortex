@@ -479,7 +479,8 @@ class TerminalBuffer(var rows: Int, var cols: Int, private val maxHistory: Int =
         }
         when (CharWidth.of(c)) {
             0 -> {
-                writeCombining(c)
+                // A Thai combining mark stays on its base; invisible format characters are dropped
+                if (CharWidth.isCombining(c.code)) writeCombining(c)
                 return start + 1
             }
             2 -> {

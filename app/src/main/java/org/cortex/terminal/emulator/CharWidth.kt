@@ -38,6 +38,14 @@ object CharWidth {
         return inTable(ZERO, cp)
     }
 
+    /**
+     * Whether [cp] is a Thai combining mark (mai han-akat, a vowel above or below, a tone mark)
+     * that is drawn on the character before it and so must be kept with it. Other characters of no
+     * width (zero width spaces and joiners, variation selectors) are invisible and are dropped.
+     */
+    fun isCombining(cp: Int): Boolean =
+        cp == 0x0E31 || cp in 0x0E34..0x0E3A || cp in 0x0E47..0x0E4E
+
     /** Whether [cp] is in one of the ranges (low, high pairs, sorted) of [table]. */
     private fun inTable(table: IntArray, cp: Int): Boolean {
         var lo = 0

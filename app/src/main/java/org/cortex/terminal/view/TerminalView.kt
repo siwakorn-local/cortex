@@ -1900,6 +1900,15 @@ class TerminalView @JvmOverloads constructor(
 
         val baseConnection = object : BaseInputConnection(this, false) {
             private val composingText = StringBuilder()
+
+            /**
+             * The tail of what the keyboard typed into the terminal, kept only so the keyboard can
+             * see the character its next mark attaches to. Thai tone marks and vowels are dead keys:
+             * Samsung Keyboard checks the character before the cursor and drops a mark when it only
+             * sees the virtual spaces. Other scripts do not need it (and must not see the command
+             * line), so only a trailing Thai run is exposed.
+             */
+            private val recentTyped = StringBuilder()
             private var batchDepth = 0
             private var linePending = false
 
@@ -1956,8 +1965,38 @@ class TerminalView @JvmOverloads constructor(
                 if (composingText.isEmpty() && spaces !in IME_SPACES / 2..IME_SPACES * 4) spaces = IME_SPACES
             }
 
-            private fun imeDebug(s: String): String =
-                s.map { Integer.toHexString(it.code) }.joinToString(" ")
+            private fun rememberTyped(text: String) {
+                if (text.isEmpty()) return
+                recentTyped.append(text)
+                if (recentTyped.length > 64) {
+                    var cut = recentTyped.length - 64
+                    if (cut < recentTyped.length && Character.isLowSurrogate(recentTyped[cut])) cut++
+                    recentTyped.delete(0, cut)
+                }
+            }
+
+            private fun forgetLastTyped() {
+                if (recentTyped.isEmpty()) return
+                val cp = recentTyped.codePointBefore(recentTyped.length)
+                recentTyped.setLength(recentTyped.length - Character.charCount(cp))
+            }
+
+            private fun trailingThai(maxChars: Int): String {
+                if (maxChars <= 0 || recentTyped.isEmpty()) return ""
+                var start = recentTyped.length
+                while (start > 0) {
+                    val cp = recentTyped.codePointBefore(start)
+                    if (cp in 0x0E00..0x0E7F) start -= Character.charCount(cp) else break
+                }
+                if (start == recentTyped.length) return ""
+                var tail = recentTyped.substring(start)
+                if (tail.length > maxChars) {
+                    var cut = tail.length - maxChars
+                    if (cut < tail.length && Character.isLowSurrogate(tail[cut])) cut++
+                    tail = tail.substring(cut)
+                }
+                return tail
+            }
 
             private fun commonPrefixChars(a: String, b: String): Int {
                 var i = 0
@@ -1988,7 +2027,12 @@ class TerminalView @JvmOverloads constructor(
                 val want = n.coerceAtLeast(0)
                 val composed = composingText.toString().takeLast(want)
                 val blank = minOf(spaces, want - composed.length)
-                return (if (blank >= IME_COMMA_FROM) "," + " ".repeat(blank - 1) else " ".repeat(blank)) + composed
+                val thai = trailingThai(blank)
+                val blankText = if (blank >= IME_COMMA_FROM) "," + " ".repeat(blank - 1) else " ".repeat(blank)
+                // A trailing Thai cluster replaces the same number of virtual spaces, so the length
+                // and the cursor the keyboard sees stay as they were.
+                val shownBlank = if (thai.isEmpty()) blankText else blankText.dropLast(thai.length) + thai
+                return shownBlank + composed
             }
 
             /** No capital letters: a command line is not a sentence. */
@@ -2076,11 +2120,19 @@ class TerminalView @JvmOverloads constructor(
                 while (i < str.length) {
                     val c = str[i]
                     if (Character.isHighSurrogate(c) && i + 1 < str.length && Character.isLowSurrogate(str[i + 1])) {
-                        sendText(str.substring(i, i + 2))
+                        val pair = str.substring(i, i + 2)
+                        sendText(pair)
+                        rememberTyped(pair)
                         i += 2
                         continue
                     }
-                    if (c == '\n' || c == '\r') sendKeySequence(KeyEvent.KEYCODE_ENTER) else sendChar(c)
+                    if (c == '\n' || c == '\r') {
+                        sendKeySequence(KeyEvent.KEYCODE_ENTER)
+                        recentTyped.setLength(0)
+                    } else {
+                        sendChar(c)
+                        rememberTyped(c.toString())
+                    }
                     i++
                 }
             }
@@ -2090,6 +2142,7 @@ class TerminalView @JvmOverloads constructor(
                 val delCount = oldStr.codePointCount(prefix, oldStr.length)
                 for (i in 0 until delCount) {
                     sendKeySequence(KeyEvent.KEYCODE_DEL)
+                    forgetLastTyped()
                 }
                 if (prefix < newStr.length) {
                     sendCharacters(newStr.substring(prefix))
@@ -2097,7 +2150,6 @@ class TerminalView @JvmOverloads constructor(
             }
 
             override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
-                android.util.Log.d("CortexIme", "commitText prev=[" + imeDebug(composingText.toString()) + "] text=[" + imeDebug(text?.toString() ?: "") + "]")
                 // Nothing committed over a selection is how a keyboard deletes it
                 if (text.isNullOrEmpty() && composingText.isEmpty() && deleteSelection()) {
                     lineIsBack()
@@ -2114,6 +2166,7 @@ class TerminalView @JvmOverloads constructor(
                     val delCount = prev.codePointCount(0, prev.length)
                     for (i in 0 until delCount) {
                         sendKeySequence(KeyEvent.KEYCODE_DEL)
+                        forgetLastTyped()
                     }
                     lineIsBack()
                     return true
@@ -2123,8 +2176,10 @@ class TerminalView @JvmOverloads constructor(
                     val delCount = prev.codePointCount(0, prev.length)
                     for (i in 0 until delCount) {
                         sendKeySequence(KeyEvent.KEYCODE_DEL)
+                        forgetLastTyped()
                     }
                     sendKeySequence(KeyEvent.KEYCODE_ENTER)
+                    recentTyped.setLength(0)
                     freshLineIfFar()
                     lineIsBack()
                     return true
@@ -2139,11 +2194,13 @@ class TerminalView @JvmOverloads constructor(
                     val delCount = prev.codePointCount(0, prev.length)
                     for (i in 0 until delCount) {
                         sendKeySequence(KeyEvent.KEYCODE_DEL)
+                        forgetLastTyped()
                     }
                     val paste = pastedText(text.toString())
                     if (paste.isNotEmpty()) {
                         scrollOffset = 0
                         session?.write(paste)
+                        rememberTyped(paste)
                     }
                     lineIsBack()
                     return true
@@ -2158,7 +2215,6 @@ class TerminalView @JvmOverloads constructor(
             override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
                 clearSelection()
                 val prev = composingText.toString()
-                android.util.Log.d("CortexIme", "setComposingText prev=[" + imeDebug(prev) + "] text=[" + imeDebug(text?.toString() ?: "") + "]")
                 val str = text?.toString() ?: ""
                 replaceComposingWith(prev, str)
                 composingText.setLength(0)
@@ -2188,7 +2244,6 @@ class TerminalView @JvmOverloads constructor(
             }
 
             override fun finishComposingText(): Boolean {
-                android.util.Log.d("CortexIme", "finishComposingText composing=[" + imeDebug(composingText.toString()) + "]")
                 // What was composed stays where it is: the cursor does not move
                 keepComposed()
                 lineIsBack()
@@ -2196,7 +2251,6 @@ class TerminalView @JvmOverloads constructor(
             }
 
             override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
-                android.util.Log.d("CortexIme", "deleteSurroundingText before=" + beforeLength + " after=" + afterLength + " composing=[" + imeDebug(composingText.toString()) + "]")
                 if (deleteSelection()) {
                     keepComposed() // what the keyboard composed is where it was to the keyboard
                     lineIsBack()
@@ -2212,8 +2266,12 @@ class TerminalView @JvmOverloads constructor(
                         val lastLen = Character.charCount(Character.codePointBefore(composingText, composingText.length))
                         composingText.setLength(composingText.length - lastLen)
                         sendKeySequence(KeyEvent.KEYCODE_DEL)
+                        forgetLastTyped()
                     } else {
-                        if (outside < allowedOutside) sendKeySequence(KeyEvent.KEYCODE_DEL)
+                        if (outside < allowedOutside) {
+                            sendKeySequence(KeyEvent.KEYCODE_DEL)
+                            forgetLastTyped()
+                        }
                         outside++
                     }
                 }
@@ -2229,19 +2287,20 @@ class TerminalView @JvmOverloads constructor(
                 clearSelection()
                 keepComposed()
                 sendKeySequence(KeyEvent.KEYCODE_ENTER)
+                recentTyped.setLength(0)
                 freshLineIfFar()
                 lineIsBack()
                 return true
             }
 
             override fun sendKeyEvent(event: KeyEvent): Boolean {
-                android.util.Log.d("CortexIme", "sendKeyEvent action=" + event.action + " code=" + event.keyCode + " meta=" + event.metaState + " unicode=" + Integer.toHexString(event.getUnicodeChar(event.metaState)))
                 if (event.action == KeyEvent.ACTION_DOWN) {
                     val code = event.keyCode
                     if (code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
                         // Enter as a key is Enter as an action: a new command line
                         keepComposed()
                         val handled = onKeyDown(code, event)
+                        recentTyped.setLength(0)
                         freshLineIfFar()
                         lineIsBack()
                         return handled
@@ -2253,6 +2312,8 @@ class TerminalView @JvmOverloads constructor(
                     if (types) {
                         keepComposed()
                         val handled = onKeyDown(code, event)
+                        val unicode = event.getUnicodeChar(event.metaState)
+                        if (handled && unicode > 0) rememberTyped(String(Character.toChars(unicode)))
                         spaces++
                         typed++
                         lineIsBack()
@@ -2269,7 +2330,10 @@ class TerminalView @JvmOverloads constructor(
                         }
                     }
                     val handled = onKeyDown(event.keyCode, event)
-                    if (event.keyCode == KeyEvent.KEYCODE_DEL || event.keyCode == KeyEvent.KEYCODE_FORWARD_DEL) lineIsBack()
+                    if (event.keyCode == KeyEvent.KEYCODE_DEL || event.keyCode == KeyEvent.KEYCODE_FORWARD_DEL) {
+                        if (handled) forgetLastTyped()
+                        lineIsBack()
+                    }
                     return handled
                 }
                 return true

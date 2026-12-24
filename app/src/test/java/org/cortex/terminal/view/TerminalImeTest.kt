@@ -244,6 +244,20 @@ class TerminalImeTest {
     }
 
     @Test
+    fun thaiKeyboardSeesCommittedBaseAndKeepsToneMark() {
+        // Samsung Keyboard commits a Thai base with commitText and then checks the character before
+        // the cursor before accepting a tone mark; it otherwise drops the mark as unroutable.
+        val ic = view.onCreateInputConnection(EditorInfo())
+        sent.reset()
+        assertTrue(ic.commitText("น", 1))
+        assertEquals("น", ic.getTextBeforeCursor(1, 0).toString())
+        assertTrue(ic.commitText("\u0E49", 1))
+        assertTrue(ic.commitText("ำ", 1))
+        assertEquals("น้ำ", sent.toString(Charsets.UTF_8.name()))
+        assertEquals("น้ำ", ic.getTextBeforeCursor(8, 0).toString().takeLast(3))
+    }
+
+    @Test
     fun deletingDuringThaiCompositionDeletesOneCodePoint() {
         val ic = view.onCreateInputConnection(EditorInfo())
         sent.reset()

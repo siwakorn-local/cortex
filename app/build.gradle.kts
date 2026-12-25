@@ -33,6 +33,7 @@ android {
         // Every code is larger than every one before the change, so updates install as before.
         versionCode = ciVersionCode ?: baseVersionCode
         versionName = "1.30.12"
+        manifestPlaceholders["appLabel"] = "@string/app_name"
         // UbuntuOnDeviceTest (app/src/androidTest), on Firebase Test Lab
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -131,6 +132,19 @@ android {
             isDebuggable = true
             // CI provides the persistent signing key through the environment: sign debug APKs with
             // it too, so every build installs over the previous one instead of getting a new key.
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
+        // Standalone build that installs next to the original Cortex app and the debug build:
+        // distinct applicationId (org.cortex.terminal.fork) and launcher label. Same code, same
+        // persistent signing key as CI, and its own private data directory.
+        create("fork") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".fork"
+            isDebuggable = true
+            manifestPlaceholders["appLabel"] = "Cortex Fork"
+            matchingFallbacks += listOf("debug")
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             }

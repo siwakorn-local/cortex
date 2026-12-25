@@ -173,6 +173,8 @@ class TerminalView @JvmOverloads constructor(
 
     private companion object {
         const val CURSOR_BLINK_MS = 500L
+        const val PRIMARY_FONT_ASSET = "fonts/JetBrainsMonoNerdFontMono-Regular.ttf"
+        const val THAI_FONT_ASSET = "fonts/IBMPlexSansThaiLooped-Regular.ttf"
     }
 
     // Blink phase of a blinking cursor (DECSCUSR 1, 3, 5). Main thread only.
@@ -614,12 +616,12 @@ class TerminalView @JvmOverloads constructor(
         isFocusable = true
         isFocusableInTouchMode = true
         textPaint.typeface = try {
-            Typeface.createFromAsset(context.assets, "fonts/JetBrainsMono.ttf")
+            Typeface.createFromAsset(context.assets, PRIMARY_FONT_ASSET)
         } catch (_: Exception) {
             Typeface.MONOSPACE
         }
         thaiPaint.typeface = try {
-            Typeface.createFromAsset(context.assets, "fonts/NotoSansThai-Regular.ttf")
+            Typeface.createFromAsset(context.assets, THAI_FONT_ASSET)
         } catch (_: Exception) {
             textPaint.typeface
         }
@@ -679,8 +681,11 @@ class TerminalView @JvmOverloads constructor(
             kotlin.math.abs(textPaint.measureText("W") - charWidth) < 0.01f &&
             kotlin.math.abs(textPaint.measureText(".") - charWidth) < 0.01f
         val fontMetrics = textPaint.fontMetrics
-        charHeight = fontMetrics.bottom - fontMetrics.top
-        charBaseline = -fontMetrics.top
+        val thaiMetrics = thaiPaint.fontMetrics
+        // Keep room for the taller Thai font too: its vowels and tone marks reach above and below
+        // the terminal font's line box, so otherwise they would be clipped by the row.
+        charBaseline = -minOf(fontMetrics.top, thaiMetrics.top)
+        charHeight = maxOf(fontMetrics.bottom, thaiMetrics.bottom) + charBaseline
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -798,8 +803,20 @@ class TerminalView @JvmOverloads constructor(
                                     if (marks != null) drawCluster(canvas, row, col, cursorX, cursorY + charBaseline, 2)
                                     else drawWide(canvas, row.chars, col, cursorY + charBaseline)
                                 } else if (!Character.isSurrogate(char)) {
-                                    if (marks != null || isThai(char.code)) drawCluster(canvas, row, col, cursorX, cursorY + charBaseline, 1)
-                                    else canvas.drawText(row.chars, col, 1, cursorX, cursorY + charBaseline, textPaint)
+                                    if (marks != null || isThai(char.code)) {
+                                        val start = ThaiClusters.startOf(row, col, row.cols)
+                                        val span = if (isThai(row.chars[start].code)) {
+                                            ThaiClusters.spanAt(row, start, row.cols)
+                                        } else {
+                                            1
+                                        }
+                                        canvas.save()
+                                        canvas.clipRect(cursorX, cursorY, cursorX + cursorWidth, cursorY + charHeight)
+                                        drawCluster(canvas, row, start, start * charWidth, cursorY + charBaseline, span)
+                                        canvas.restore()
+                                    } else {
+                                        canvas.drawText(row.chars, col, 1, cursorX, cursorY + charBaseline, textPaint)
+                                    }
                                 }
                             }
                         }
@@ -914,14 +931,17 @@ class TerminalView @JvmOverloads constructor(
         thaiPaint.isUnderlineText = underline
     }
 
-    private fun isThai(cp: Int): Boolean = cp in 0x0E00..0x0E7F
+    private fun isThai(cp: Int): Boolean = ThaiClusters.isThai(cp)
 
     /**
-     * Draws the character of the cell [c] and the combining marks on it as one cluster, in the Thai
-     * font when it is Thai (or the marks are), else in the terminal font, over [cells] cells. The
-     * cluster is shaped as one text so a vowel or tone mark is placed over its base consonant.
+     * Draws the character of the cell [c] and the vowels, combining marks and spacing vowels that
+     * belong to its cluster as one text, in the Thai font when it is Thai (or the marks are), else in
+     * the terminal font, over [cells] cells. Shaping the whole cluster at once puts each vowel and
+     * tone mark over its consonant; if the shaped cluster is wider than its cells, it is squeezed
+     * into them so the terminal grid does not move.
      */
     private fun drawCluster(canvas: Canvas, row: TerminalRow, c: Int, x: Float, baseline: Float, cells: Int) {
+        if (c !in 0 until row.cols) return
         val ch = row.chars[c]
         var thai = false
         var n = 0
@@ -933,21 +953,43 @@ class TerminalView @JvmOverloads constructor(
             Character.toChars(cp, clusterChars, n)
             n += count
         }
-        if (ch == TerminalRow.ASTRAL) {
-            val cp = row.astralAt(c)
+        fun putMarks(col: Int) {
+            row.marksAt(col)?.forEach { mark ->
+                put(mark.code)
+                if (isThai(mark.code)) thai = true
+            }
+        }
+        fun putThai(cp: Int) {
             put(cp)
             if (isThai(cp)) thai = true
-        } else if (cells == 2 && Character.isHighSurrogate(ch) && c + 1 < row.cols &&
+        }
+
+        var next = c
+        if (ch == TerminalRow.ASTRAL) {
+            putThai(row.astralAt(c))
+            next = c + 1
+        } else if (cells >= 2 && Character.isHighSurrogate(ch) && c + 1 < row.cols &&
             Character.isLowSurrogate(row.chars[c + 1])
         ) {
             put(Character.toCodePoint(ch, row.chars[c + 1]))
+            next = c + 2
         } else if (ch != TerminalRow.WIDE_TAIL) {
-            put(ch.code)
-            if (isThai(ch.code)) thai = true
+            putThai(ch.code)
+            next = c + 1
+        } else {
+            next = c + 1
         }
-        row.marksAt(c)?.forEach { mark ->
-            put(mark.code)
-            if (isThai(mark.code)) thai = true
+        putMarks(c)
+
+        val end = minOf(row.cols, c + cells)
+        while (next < end) {
+            when (val nextChar = row.chars[next]) {
+                TerminalRow.ASTRAL -> putThai(row.astralAt(next))
+                TerminalRow.WIDE_TAIL -> Unit
+                else -> if (!Character.isSurrogate(nextChar)) putThai(nextChar.code)
+            }
+            putMarks(next)
+            next++
         }
         if (n == 0) return
         val paint = if (thai) thaiPaint else textPaint
@@ -1010,7 +1052,13 @@ class TerminalView @JvmOverloads constructor(
                 c += 2
                 continue
             }
-            if (marks != null || isThai(ch.code)) {
+            if (isThai(ch.code)) {
+                val span = ThaiClusters.spanAt(row, c, n)
+                drawCluster(canvas, row, c, c * charWidth, baseline, span)
+                c += span
+                continue
+            }
+            if (marks != null) {
                 drawCluster(canvas, row, c, c * charWidth, baseline, 1)
                 c++
                 continue

@@ -80,7 +80,7 @@ class ExtraKeysView @JvmOverloads constructor(
 
     /** The terminal's monospace font, for the labels of the keys. */
     private val keyFont: Typeface by lazy {
-        try { Typeface.createFromAsset(context.assets, "fonts/JetBrainsMono.ttf") } catch (e: Exception) { Typeface.MONOSPACE }
+        try { Typeface.createFromAsset(context.assets, "fonts/JetBrainsMonoNerdFontMono-Regular.ttf") } catch (e: Exception) { Typeface.MONOSPACE }
     }
 
     /** Every key shown, to be drawn again when the color scheme changes. */

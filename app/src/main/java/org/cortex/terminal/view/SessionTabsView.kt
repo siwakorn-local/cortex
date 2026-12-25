@@ -47,7 +47,7 @@ class SessionTabsView @JvmOverloads constructor(
 
     /** The terminal's monospace font, for the numbers of the tabs. */
     private val mono: Typeface by lazy {
-        try { Typeface.createFromAsset(context.assets, "fonts/JetBrainsMono.ttf") } catch (e: Exception) { Typeface.MONOSPACE }
+        try { Typeface.createFromAsset(context.assets, "fonts/JetBrainsMonoNerdFontMono-Regular.ttf") } catch (e: Exception) { Typeface.MONOSPACE }
     }
 
     init {

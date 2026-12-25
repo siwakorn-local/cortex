@@ -199,7 +199,10 @@ jobs:
             grep -Fq 'assets/fonts/JetBrainsMonoNerdFontMono-Regular.ttf' /tmp/apk-entries.txt
             grep -Fq 'assets/fonts/IBMPlexSansThaiLooped-Regular.ttf' /tmp/apk-entries.txt
             grep -Fq 'assets/scripts/install-basic-tools.sh' /tmp/apk-entries.txt
-            grep -Fq 'ic_launcher' /tmp/apk-entries.txt
+            # Resource shrinking shortens resource paths in release builds, so check the manifest
+            # resolves the launcher icon through aapt2 rather than looking for the file name.
+            "$AAPT2" dump badging "$apk" > /tmp/apk-badging.txt
+            grep -Fq "application-icon" /tmp/apk-badging.txt
           done
 
           # Native libraries must keep 16 KB page alignment so Android 15+ can load them.

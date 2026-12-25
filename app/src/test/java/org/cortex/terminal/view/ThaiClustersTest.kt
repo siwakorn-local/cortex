@@ -44,21 +44,17 @@ class ThaiClustersTest {
 
     @Test
     fun trailingSpacingVowelsStayWithTheirConsonant() {
-        for (text in listOf("ป้า", "ฟ้า", "ปะ", "เปา", "เกาะ")) {
+        for ((text, cells) in listOf("ป้า" to 2, "ฟ้า" to 2, "ปะ" to 2, "เปา" to 3, "เกาะ" to 4)) {
             val row = rowOf(text)
-            assertEquals(text, text.length, ThaiClusters.spanAt(row, 0, row.cols))
+            assertEquals(text, cells, ThaiClusters.spanAt(row, 0, row.cols))
         }
     }
 
     @Test
     fun aLeadingVowelJoinsTheConsonantAfterIt() {
-        for (text in listOf("เก", "เก่ง", "แป้ง", "โต๊ะ", "ใจ")) {
-            val expected = when (text) {
-                "เก่ง", "แป้ง" -> 2
-                else -> text.length
-            }
+        for ((text, cells) in listOf("เก" to 2, "เก่ง" to 2, "แป้ง" to 2, "โต๊ะ" to 3, "ใจ" to 2)) {
             val row = rowOf(text)
-            assertEquals(text, expected, ThaiClusters.spanAt(row, 0, row.cols))
+            assertEquals(text, cells, ThaiClusters.spanAt(row, 0, row.cols))
             assertEquals(text, 0, ThaiClusters.startOf(row, 1, row.cols))
         }
     }

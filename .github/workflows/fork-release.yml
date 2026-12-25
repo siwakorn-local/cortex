@@ -195,10 +195,11 @@ jobs:
             test "$VERSION_NAME" = "$CI_VERSION_NAME"
             test -n "$VERSION_CODE"
             test "$VERSION_CODE" -gt 130130
-            unzip -l "$apk" | grep -q 'assets/fonts/JetBrainsMonoNerdFontMono-Regular.ttf'
-            unzip -l "$apk" | grep -q 'assets/fonts/IBMPlexSansThaiLooped-Regular.ttf'
-            unzip -l "$apk" | grep -q 'assets/scripts/install-basic-tools.sh'
-            unzip -l "$apk" | grep -q 'ic_launcher'
+            unzip -Z1 "$apk" > /tmp/apk-entries.txt
+            grep -Fq 'assets/fonts/JetBrainsMonoNerdFontMono-Regular.ttf' /tmp/apk-entries.txt
+            grep -Fq 'assets/fonts/IBMPlexSansThaiLooped-Regular.ttf' /tmp/apk-entries.txt
+            grep -Fq 'assets/scripts/install-basic-tools.sh' /tmp/apk-entries.txt
+            grep -Fq 'ic_launcher' /tmp/apk-entries.txt
           done
 
           # Native libraries must keep 16 KB page alignment so Android 15+ can load them.
@@ -225,10 +226,12 @@ jobs:
           PY
 
           # Each APK only carries its own architecture's runtime assets.
-          unzip -l release-apks/Cortex-arm64-v8a-signed.apk | grep -q 'assets/bootstrap-arm64.tar.zst'
-          ! unzip -l release-apks/Cortex-arm64-v8a-signed.apk | grep -q 'assets/bootstrap-arm.tar'
-          unzip -l release-apks/Cortex-armeabi-v7a-signed.apk | grep -q 'assets/bootstrap-arm.tar.zst'
-          ! unzip -l release-apks/Cortex-armeabi-v7a-signed.apk | grep -q 'assets/bootstrap-arm64.tar'
+          unzip -Z1 release-apks/Cortex-arm64-v8a-signed.apk > /tmp/apk-entries.txt
+          grep -Fq 'assets/bootstrap-arm64.tar.zst' /tmp/apk-entries.txt
+          ! grep -Fq 'assets/bootstrap-arm.tar' /tmp/apk-entries.txt
+          unzip -Z1 release-apks/Cortex-armeabi-v7a-signed.apk > /tmp/apk-entries.txt
+          grep -Fq 'assets/bootstrap-arm.tar.zst' /tmp/apk-entries.txt
+          ! grep -Fq 'assets/bootstrap-arm64.tar' /tmp/apk-entries.txt
 
           (cd release-apks && sha256sum Cortex-*.apk > SHA256SUMS && cat SHA256SUMS)
           ls -lh release-apks/

@@ -226,6 +226,30 @@ class TerminalView @JvmOverloads constructor(
 
     /** Reused when drawing a base character together with the combining marks on it. */
     private var clusterChars = CharArray(16)
+    private var clusterLength = 0
+    private var clusterIsThai = false
+
+    private fun putClusterCodePoint(cp: Int) {
+        val count = Character.charCount(cp)
+        if (clusterLength + count > clusterChars.size) {
+            clusterChars = clusterChars.copyOf(maxOf(clusterChars.size * 2, clusterLength + count + 8))
+        }
+        Character.toChars(cp, clusterChars, clusterLength)
+        clusterLength += count
+    }
+
+    private fun putClusterThai(cp: Int) {
+        putClusterCodePoint(cp)
+        if (isThai(cp)) clusterIsThai = true
+    }
+
+    private fun putClusterMarks(row: TerminalRow, col: Int) {
+        val marks = row.marksAt(col) ?: return
+        for (mark in marks) {
+            putClusterCodePoint(mark.code)
+            if (isThai(mark.code)) clusterIsThai = true
+        }
+    }
 
     private val bgPaint = Paint()
     private val cursorPaint = Paint().apply {
@@ -324,8 +348,8 @@ class TerminalView @JvmOverloads constructor(
     private var actionPopup: PopupWindow? = null
     private val pinHandlePath = Path()
 
-    /** The widths of the wide characters drawn so far (the key is the character's chars), for [drawWide]. */
-    private val wideWidths = HashMap<Int, Float>()
+    /** The widths of the wide characters drawn so far (the key is the character's code), for [drawWide]. */
+    private val wideWidths = android.util.SparseArray<Float>()
 
     /** The parts of the sextants, which are rectangles (no smoothing: they must meet without a seam). */
     private val blockPaint = Paint().apply { style = Paint.Style.FILL }
@@ -718,123 +742,128 @@ class TerminalView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
 
-        // Draw overall background
-        canvas.drawColor(TerminalColor.DEFAULT_BG)
-
-        val currentSession = session ?: return
-        val emulator = currentSession.emulator
-        val buffer = emulator.buffer
-
-        if (!emulator.lock.tryLock()) {
-            postInvalidateDelayed(16)
+        val currentSession = session
+        val emulator = currentSession?.emulator
+        if (emulator == null) {
+            canvas.drawColor(TerminalColor.DEFAULT_BG)
             return
         }
-        val untranslated = canvas.save()
-        canvas.translate(textLeft, 0f)
-        try {
-            val sel = if (isSelecting) getNormalizedSelection() else null
-            for (r in 0 until rows) {
-                val row = buffer.getVisibleRow(r, scrollOffset)
-                val bufferRow = r - scrollOffset
-                val y = r * charHeight
-                val n = min(cols, row.cols)
-                drawRowBackground(canvas, row, bufferRow, n, y, sel)
-                drawRowText(canvas, row, bufferRow, n, y, sel)
-            }
 
-            // Draw selection pin handles
-            if (isSelecting) {
-                val norm = getNormalizedSelection()
-                val minR = norm[0]
-                val minC = norm[1]
-                val maxR = norm[2]
-                val maxC = norm[3]
+        // Wait for a reader chunk to finish instead of skipping the frame: drawing the background
+        // before tryLock() and returning on a busy lock presented a blank frame (a visible flicker)
+        // and the delayed retry defeated frame coalescing. The reader holds the lock for one chunk.
+        var historyLines = 0
+        emulator.lock.withLock {
+            // Draw overall background only once the buffer can be read atomically with it
+            canvas.drawColor(TerminalColor.DEFAULT_BG)
 
-                val startScreenR = minR + scrollOffset
-                val endScreenR = maxR + scrollOffset
-                val radius = 13f * resources.displayMetrics.density
-
-                if (startScreenR in 0 until rows) {
-                    val startX = minC * charWidth
-                    val startY = (startScreenR + 1) * charHeight
-                    drawPinHandle(canvas, startX, startY, isStart = true, radius)
+            val buffer = emulator.buffer
+            historyLines = buffer.history.size
+            val untranslated = canvas.save()
+            canvas.translate(textLeft, 0f)
+            try {
+                val sel = if (isSelecting) getNormalizedSelection() else null
+                for (r in 0 until rows) {
+                    val row = buffer.getVisibleRow(r, scrollOffset)
+                    val bufferRow = r - scrollOffset
+                    val y = r * charHeight
+                    val n = min(cols, row.cols)
+                    drawRowBackground(canvas, row, bufferRow, n, y, sel)
+                    drawRowText(canvas, row, bufferRow, n, y, sel)
                 }
 
-                if (endScreenR in 0 until rows) {
-                    val endX = (maxC + 1) * charWidth
-                    val endY = (endScreenR + 1) * charHeight
-                    drawPinHandle(canvas, endX, endY, isStart = false, radius)
+                // Draw selection pin handles
+                if (isSelecting) {
+                    val norm = getNormalizedSelection()
+                    val minR = norm[0]
+                    val minC = norm[1]
+                    val maxR = norm[2]
+                    val maxC = norm[3]
+
+                    val startScreenR = minR + scrollOffset
+                    val endScreenR = maxR + scrollOffset
+                    val radius = 13f * resources.displayMetrics.density
+
+                    if (startScreenR in 0 until rows) {
+                        val startX = minC * charWidth
+                        val startY = (startScreenR + 1) * charHeight
+                        drawPinHandle(canvas, startX, startY, isStart = true, radius)
+                    }
+
+                    if (endScreenR in 0 until rows) {
+                        val endX = (maxC + 1) * charWidth
+                        val endY = (endScreenR + 1) * charHeight
+                        drawPinHandle(canvas, endX, endY, isStart = false, radius)
+                    }
                 }
-            }
 
-            val blinking = emulator.isCursorBlinking
-            if (blinking && !isCursorBlinkScheduled && hasWindowFocus()) {
-                isCursorBlinkScheduled = true
-                postDelayed(cursorBlinkRunnable, CURSOR_BLINK_MS)
-            }
+                val blinking = emulator.isCursorBlinking
+                if (blinking && !isCursorBlinkScheduled && hasWindowFocus()) {
+                    isCursorBlinkScheduled = true
+                    postDelayed(cursorBlinkRunnable, CURSOR_BLINK_MS)
+                }
 
-            // Draw cursor if at bottom of scrollback and not selecting
-            if (!isSelecting && scrollOffset == 0 && buffer.isCursorVisible && (cursorBlinkOn || !blinking)) {
-                val cRow = buffer.cursorRow
-                val cCol = buffer.cursorCol
-                if (cRow in 0 until rows && cCol in 0 until cols && cRow in 0 until buffer.screen.size) {
-                    val row = buffer.screen[cRow]
-                    // On the second half of a wide character the cursor is on the character; over a wide
-                    // character it covers both cells
-                    val col = if (row.hasWide && row.isTail(cCol)) cCol - 1 else cCol
-                    val wide = row.hasWide && row.isWideHead(col)
-                    val cursorX = col * charWidth
-                    val cursorY = cRow * charHeight
-                    val cursorWidth = if (wide) 2 * charWidth else charWidth
-                    when (emulator.cursorShape) {
-                        TerminalEmulator.CursorShape.BLOCK -> {
-                            canvas.drawRect(cursorX, cursorY, cursorX + cursorWidth, cursorY + charHeight, cursorPaint)
+                // Draw cursor if at bottom of scrollback and not selecting
+                if (!isSelecting && scrollOffset == 0 && buffer.isCursorVisible && (cursorBlinkOn || !blinking)) {
+                    val cRow = buffer.cursorRow
+                    val cCol = buffer.cursorCol
+                    if (cRow in 0 until rows && cCol in 0 until cols && cRow in 0 until buffer.screen.size) {
+                        val row = buffer.screen[cRow]
+                        // On the second half of a wide character the cursor is on the character; over a wide
+                        // character it covers both cells
+                        val col = if (row.hasWide && row.isTail(cCol)) cCol - 1 else cCol
+                        val wide = row.hasWide && row.isWideHead(col)
+                        val cursorX = col * charWidth
+                        val cursorY = cRow * charHeight
+                        val cursorWidth = if (wide) 2 * charWidth else charWidth
+                        when (emulator.cursorShape) {
+                            TerminalEmulator.CursorShape.BLOCK -> {
+                                canvas.drawRect(cursorX, cursorY, cursorX + cursorWidth, cursorY + charHeight, cursorPaint)
 
-                            // Draw inverse char on cursor
-                            val char = if (col in 0 until row.chars.size) row.chars[col] else ' '
-                            if ((char != ' ' || row.marksAt(col) != null) && char != TerminalRow.WIDE_TAIL) {
-                                // Not bold or underlined as the last cell drawn was
-                                setTextPaint(TerminalColor.DEFAULT_BG, bold = false, underline = false)
-                                val marks = row.marksAt(col)
-                                if (char == TerminalRow.ASTRAL) {
-                                    if (marks != null) drawCluster(canvas, row, col, cursorX, cursorY + charBaseline, 1)
-                                    else drawAstral(canvas, row.astralAt(col), cursorX, cursorY, cursorY + charBaseline, TerminalColor.DEFAULT_BG)
-                                } else if (wide) {
-                                    if (marks != null) drawCluster(canvas, row, col, cursorX, cursorY + charBaseline, 2)
-                                    else drawWide(canvas, row.chars, col, cursorY + charBaseline)
-                                } else if (!Character.isSurrogate(char)) {
-                                    if (marks != null || isThai(char.code)) {
-                                        val start = ThaiClusters.startOf(row, col, row.cols)
-                                        val span = if (isThai(row.chars[start].code)) {
-                                            ThaiClusters.spanAt(row, start, row.cols)
+                                // Draw inverse char on cursor
+                                val char = if (col in 0 until row.chars.size) row.chars[col] else ' '
+                                if ((char != ' ' || row.marksAt(col) != null) && char != TerminalRow.WIDE_TAIL) {
+                                    // Not bold or underlined as the last cell drawn was
+                                    setTextPaint(TerminalColor.DEFAULT_BG, bold = false, underline = false)
+                                    val marks = row.marksAt(col)
+                                    if (char == TerminalRow.ASTRAL) {
+                                        if (marks != null) drawCluster(canvas, row, col, cursorX, cursorY + charBaseline, 1)
+                                        else drawAstral(canvas, row.astralAt(col), cursorX, cursorY, cursorY + charBaseline, TerminalColor.DEFAULT_BG)
+                                    } else if (wide) {
+                                        if (marks != null) drawCluster(canvas, row, col, cursorX, cursorY + charBaseline, 2)
+                                        else drawWide(canvas, row.chars, col, cursorY + charBaseline)
+                                    } else if (!Character.isSurrogate(char)) {
+                                        if (marks != null || isThai(char.code)) {
+                                            val start = ThaiClusters.startOf(row, col, row.cols)
+                                            val span = if (isThai(row.chars[start].code)) {
+                                                ThaiClusters.spanAt(row, start, row.cols)
+                                            } else {
+                                                1
+                                            }
+                                            canvas.save()
+                                            canvas.clipRect(cursorX, cursorY, cursorX + cursorWidth, cursorY + charHeight)
+                                            drawCluster(canvas, row, start, start * charWidth, cursorY + charBaseline, span)
+                                            canvas.restore()
                                         } else {
-                                            1
+                                            canvas.drawText(row.chars, col, 1, cursorX, cursorY + charBaseline, textPaint)
                                         }
-                                        canvas.save()
-                                        canvas.clipRect(cursorX, cursorY, cursorX + cursorWidth, cursorY + charHeight)
-                                        drawCluster(canvas, row, start, start * charWidth, cursorY + charBaseline, span)
-                                        canvas.restore()
-                                    } else {
-                                        canvas.drawText(row.chars, col, 1, cursorX, cursorY + charBaseline, textPaint)
                                     }
                                 }
                             }
+                            TerminalEmulator.CursorShape.UNDERLINE -> canvas.drawRect(
+                                cursorX, cursorY + charHeight - cursorThickness, cursorX + cursorWidth, cursorY + charHeight, cursorPaint
+                            )
+                            TerminalEmulator.CursorShape.BAR -> canvas.drawRect(
+                                cursorX, cursorY, cursorX + cursorThickness, cursorY + charHeight, cursorPaint
+                            )
                         }
-                        TerminalEmulator.CursorShape.UNDERLINE -> canvas.drawRect(
-                            cursorX, cursorY + charHeight - cursorThickness, cursorX + cursorWidth, cursorY + charHeight, cursorPaint
-                        )
-                        TerminalEmulator.CursorShape.BAR -> canvas.drawRect(
-                            cursorX, cursorY, cursorX + cursorThickness, cursorY + charHeight, cursorPaint
-                        )
                     }
                 }
+            } finally {
+                canvas.restoreToCount(untranslated)
             }
-            canvas.restoreToCount(untranslated)
-            drawScrollOverlay(canvas, buffer.history.size)
-        } finally {
-            canvas.restoreToCount(untranslated)
-            emulator.lock.unlock()
         }
+        drawScrollOverlay(canvas, historyLines)
     }
 
     /**
@@ -943,65 +972,47 @@ class TerminalView @JvmOverloads constructor(
     private fun drawCluster(canvas: Canvas, row: TerminalRow, c: Int, x: Float, baseline: Float, cells: Int) {
         if (c !in 0 until row.cols) return
         val ch = row.chars[c]
-        var thai = false
-        var n = 0
-        fun put(cp: Int) {
-            val count = Character.charCount(cp)
-            if (n + count > clusterChars.size) {
-                clusterChars = clusterChars.copyOf(maxOf(clusterChars.size * 2, n + count + 8))
-            }
-            Character.toChars(cp, clusterChars, n)
-            n += count
-        }
-        fun putMarks(col: Int) {
-            row.marksAt(col)?.forEach { mark ->
-                put(mark.code)
-                if (isThai(mark.code)) thai = true
-            }
-        }
-        fun putThai(cp: Int) {
-            put(cp)
-            if (isThai(cp)) thai = true
-        }
+        clusterLength = 0
+        clusterIsThai = false
 
         var next = c
         if (ch == TerminalRow.ASTRAL) {
-            putThai(row.astralAt(c))
+            putClusterThai(row.astralAt(c))
             next = c + 1
         } else if (cells >= 2 && Character.isHighSurrogate(ch) && c + 1 < row.cols &&
             Character.isLowSurrogate(row.chars[c + 1])
         ) {
-            put(Character.toCodePoint(ch, row.chars[c + 1]))
+            putClusterCodePoint(Character.toCodePoint(ch, row.chars[c + 1]))
             next = c + 2
         } else if (ch != TerminalRow.WIDE_TAIL) {
-            putThai(ch.code)
+            putClusterThai(ch.code)
             next = c + 1
         } else {
             next = c + 1
         }
-        putMarks(c)
+        putClusterMarks(row, c)
 
         val end = minOf(row.cols, c + cells)
         while (next < end) {
             when (val nextChar = row.chars[next]) {
-                TerminalRow.ASTRAL -> putThai(row.astralAt(next))
+                TerminalRow.ASTRAL -> putClusterThai(row.astralAt(next))
                 TerminalRow.WIDE_TAIL -> Unit
-                else -> if (!Character.isSurrogate(nextChar)) putThai(nextChar.code)
+                else -> if (!Character.isSurrogate(nextChar)) putClusterThai(nextChar.code)
             }
-            putMarks(next)
+            putClusterMarks(row, next)
             next++
         }
-        if (n == 0) return
-        val paint = if (thai) thaiPaint else textPaint
+        if (clusterLength == 0) return
+        val paint = if (clusterIsThai) thaiPaint else textPaint
         val room = cells * charWidth
-        val width = paint.measureText(clusterChars, 0, n)
+        val width = paint.measureText(clusterChars, 0, clusterLength)
         if (width > room + 0.5f) {
             canvas.save()
             canvas.scale(room / width, 1f, x, baseline)
-            canvas.drawText(clusterChars, 0, n, x, baseline, paint)
+            canvas.drawText(clusterChars, 0, clusterLength, x, baseline, paint)
             canvas.restore()
         } else {
-            canvas.drawText(clusterChars, 0, n, x, baseline, paint)
+            canvas.drawText(clusterChars, 0, clusterLength, x, baseline, paint)
         }
     }
 
@@ -1118,9 +1129,12 @@ class TerminalView @JvmOverloads constructor(
         }
         textPaint.color = color
         val count = Character.toChars(cp, astralChars, 0)
-        val width = wideWidths[cp] ?: textPaint.measureText(astralChars, 0, count).also {
-            if (wideWidths.size >= 4096) wideWidths.clear()
-            wideWidths[cp] = it
+        val cached: Float? = wideWidths.get(cp)
+        val width: Float = if (cached != null) cached else {
+            val measured = textPaint.measureText(astralChars, 0, count)
+            if (wideWidths.size() >= 4096) wideWidths.clear()
+            wideWidths.put(cp, measured)
+            measured
         }
         if (width > charWidth + 0.5f) {
             canvas.save()
@@ -1141,9 +1155,12 @@ class TerminalView @JvmOverloads constructor(
         val count = if (Character.isHighSurrogate(chars[c])) 2 else 1
         val key = if (count == 2) (chars[c].code shl 16) or chars[c + 1].code else chars[c].code
         val room = 2 * charWidth
-        val width = wideWidths[key] ?: textPaint.measureText(chars, c, count).also {
-            if (wideWidths.size >= 4096) wideWidths.clear()
-            wideWidths[key] = it
+        val cached: Float? = wideWidths.get(key)
+        val width: Float = if (cached != null) cached else {
+            val measured = textPaint.measureText(chars, c, count)
+            if (wideWidths.size() >= 4096) wideWidths.clear()
+            wideWidths.put(key, measured)
+            measured
         }
         val x = c * charWidth
         if (width > room + 0.5f) {
@@ -1348,12 +1365,22 @@ class TerminalView @JvmOverloads constructor(
         return ((x - textLeft) / charWidth).toInt().coerceIn(0, cols - 1)
     }
 
+    /** Reused by [getNormalizedSelection] so a frame of drawing allocates no selection array. */
+    private val normalizedSelection = IntArray(4)
+
     private fun getNormalizedSelection(): IntArray {
-        return if (selectStartRow < selectEndRow || (selectStartRow == selectEndRow && selectStartCol <= selectEndCol)) {
-            intArrayOf(selectStartRow, selectStartCol, selectEndRow, selectEndCol)
+        if (selectStartRow < selectEndRow || (selectStartRow == selectEndRow && selectStartCol <= selectEndCol)) {
+            normalizedSelection[0] = selectStartRow
+            normalizedSelection[1] = selectStartCol
+            normalizedSelection[2] = selectEndRow
+            normalizedSelection[3] = selectEndCol
         } else {
-            intArrayOf(selectEndRow, selectEndCol, selectStartRow, selectStartCol)
+            normalizedSelection[0] = selectEndRow
+            normalizedSelection[1] = selectEndCol
+            normalizedSelection[2] = selectStartRow
+            normalizedSelection[3] = selectStartCol
         }
+        return normalizedSelection
     }
 
     private fun startSelectionAt(x: Float, y: Float) {

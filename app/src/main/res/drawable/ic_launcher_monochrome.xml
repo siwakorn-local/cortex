@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The logo in one color, for themed icons -->
-<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/ic_launcher_logo_mono"
-    android:filter="true"
-    android:gravity="fill" />
+<!-- Single-color theme icon: the same C, prompt chevron and block cursor -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M78,23 L46,23 L24,45 L24,63 L46,85 L78,85 L69,75 L49,75 L35,61 L35,47 L49,33 L69,33 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M50,39 L65.2,54 L50,69 L44,63 L53,54 L44,45 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M69,58 L84,58 L78,69 L63,69 Z" />
+</vector>

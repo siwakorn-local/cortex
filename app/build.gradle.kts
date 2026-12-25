@@ -3,6 +3,19 @@ plugins {
     alias(libs.plugins.kotlin.android)
 }
 
+// Every CI build gets a newer versionCode than the one before it, so the persistent-key signed
+// APK installs in place over the previous build. GITHUB_RUN_NUMBER is monotonic per workflow;
+// the run attempt (re-run) adds one more step. Local builds keep the base version.
+val baseVersionCode = 130130
+val ciVersionName: String = System.getenv("CI_VERSION_NAME")?.trim()?.takeIf { it.isNotEmpty() } ?: "1.30.13"
+val ciVersionCode: Int? = run {
+    System.getenv("CI_VERSION_CODE")?.trim()?.toIntOrNull()
+        ?: System.getenv("GITHUB_RUN_NUMBER")?.trim()?.toIntOrNull()?.takeIf { it > 0 }?.let { run ->
+            val attempt = System.getenv("GITHUB_RUN_ATTEMPT")?.trim()?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+            baseVersionCode + run * 10 + (attempt - 1)
+        }
+}
+
 android {
     namespace = "org.cortex.terminal"
     compileSdk = 35
@@ -19,8 +32,9 @@ android {
         // versionCode = MAJOR * 100000 + MINOR * 1000 + PATCH * 10 + FIX, so that a fix release
         // (1.29.4.1 = 129041) fits between two patch releases (1.29.4 was 12904, 1.29.5 is 129050).
         // Every code is larger than every one before the change, so updates install as before.
-        versionCode = 130130
-        versionName = "1.30.13"
+        versionCode = ciVersionCode ?: baseVersionCode
+        versionName = ciVersionName
+        manifestPlaceholders["appLabel"] = "@string/app_name"
         // UbuntuOnDeviceTest (app/src/androidTest), on Firebase Test Lab
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

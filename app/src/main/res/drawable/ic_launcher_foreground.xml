@@ -1,6 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Cortex: the C with a prompt and an orange cursor, inside the safe zone of adaptive icons -->
-<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/ic_launcher_logo"
-    android:filter="true"
-    android:gravity="fill" />
+<!-- Cortex emblem: chamfered silver C, prompt chevron and orange block cursor inside the safe zone -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- soft drop shadow -->
+    <path
+        android:fillColor="#59050609"
+        android:pathData="M78,24.2 L46,24.2 L24,46.2 L24,64.2 L46,86.2 L78,86.2 L69,76.2 L49,76.2 L35,62.2 L35,48.2 L49,34.2 L69,34.2 Z" />
+    <!-- C body: chamfered silver rim and brighter inner face -->
+    <path
+        android:fillColor="#FF8F9BAF"
+        android:pathData="M78,23 L46,23 L24,45 L24,63 L46,85 L78,85 L69,75 L49,75 L35,61 L35,47 L49,33 L69,33 Z" />
+    <path
+        android:fillColor="#FFECF0F7"
+        android:pathData="M75.6,25.9 L46.9,25.9 L26.9,45.9 L26.9,62.1 L46.9,82.1 L75.6,82.1 L67.3,72.7 L49.7,72.7 L37.3,60.2 L37.3,47.8 L49.7,33.3 L67.3,33.3 Z" />
+    <!-- thin top-left specular edge -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M76.5,24.8 L46.3,24.8 L25.4,45.2 L25.4,59.5"
+        android:strokeColor="#8CFFFFFF"
+        android:strokeLineJoin="miter"
+        android:strokeWidth="0.9" />
+    <!-- prompt chevron with a subtle lower-right edge -->
+    <path
+        android:fillColor="#D97C899E"
+        android:pathData="M50.2,39.9 L65.4,54.9 L50.2,69.9 L44.2,63.9 L53.2,54.9 L44.2,45.9 Z" />
+    <path
+        android:fillColor="#FFF7F9FC"
+        android:pathData="M50,39 L65.2,54 L50,69 L44,63 L53,54 L44,45 Z" />
+    <!-- orange block cursor with top highlight and lower edge -->
+    <path
+        android:fillColor="#4D050609"
+        android:pathData="M69,59 L84,59 L78,70 L63,70 Z" />
+    <path
+        android:fillColor="#FFFF7A18"
+        android:pathData="M69,58 L84,58 L78,69 L63,69 Z" />
+    <path
+        android:fillColor="#FFFFB35C"
+        android:pathData="M69,58 L84,58 L82.8,60.4 L67.8,60.4 Z" />
+    <path
+        android:fillColor="#FFD9570A"
+        android:pathData="M64.4,67.2 L79.4,67.2 L78,69 L63,69 Z" />
+</vector>

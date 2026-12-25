@@ -27,7 +27,7 @@ cleanup() {
 trap cleanup EXIT
 
 echo "=== 0. Checking LF line endings and syntax ==="
-for script_name in reload.sh service.sh systemctl.sh systemd-sysusers.sh su.sh cortex-shell.sh cortex-backup.sh cortex-api.sh cortex-audio.sh cortex-session-bus.sh notify-send.sh apt-autoupdate.sh cortex-sshd.sh cortex-desktop.sh termux-clipboard.sh bwrap.sh; do
+for script_name in reload.sh service.sh systemctl.sh systemd-sysusers.sh su.sh cortex-shell.sh cortex-backup.sh cortex-api.sh cortex-audio.sh cortex-session-bus.sh notify-send.sh apt-autoupdate.sh cortex-sshd.sh cortex-desktop.sh termux-clipboard.sh bwrap.sh install-basic-tools.sh login.sh swap.sh; do
     script_path="$ASSETS_SCRIPTS/$script_name"
     if LC_ALL=C grep -q $'\r' "$script_path"; then
         fail "$script_name contains CRLF line endings"

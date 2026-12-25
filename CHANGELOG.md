@@ -4,6 +4,39 @@ What changed in each version of Cortex Terminal, newest first. The release workf
 of a GitHub release from the section of its version here. Older versions are described on the
 [GitHub releases](https://github.com/ssfuisu/cortex/releases) page.
 
+## 1.30.13.1 (2026-12-26)
+
+Cortex Fork release, based on upstream Cortex v1.30.13. Signed with the fork's persistent release
+key so later releases install in place over this one.
+
+### Fork changes
+
+- **Thai terminal rendering and input**: JetBrains Mono Nerd Font Mono with IBM Plex Sans Thai Looped
+  fallback, shaped Thai clusters, full line height for tone marks and vowels, and Samsung HoneyBoard
+  Thai input support.
+- **Flicker-free terminal redraws**: synchronized output (DEC mode 2026) with DECRQM and timeout,
+  one frame coalescing and complete-frame drawing under the emulator lock.
+- **Persistent interface settings**: toggles for the input panel, extra keys toolbar and session
+  tabs, plus an option to place the session sidebar button in the top bar. Bars can be resized per
+  orientation in Edit layout mode.
+- **Basic tools installer**: offers to install curl, ca-certificates, git, nano, unzip, zip, file,
+  python3, openssh-client, tmux and fzf once on first launch, with progress, Skip and Retry, and a
+  Settings entry to run it again.
+- **Seamless updates**: every CI build is signed with the same persistent key and a higher
+  versionCode, checks the downloaded APK's signing certificate against the installed app before
+  installing, and offers to back up Cortex data when the signing key differs.
+- **Standalone build variant**: the `fork` variant uses `org.cortex.terminal.fork` and the
+  `Cortex Fork` launcher label so it can be installed alongside the standard app.
+- **Refreshed app icon**: the original chamfered silver C, prompt chevron and orange cursor in a
+  cleaner composition on deep graphite, with adaptive foreground/background, monochrome themed
+  icon and updated legacy launcher bitmaps.
+
+### Upstream 1.30.13
+
+- The desktop is no longer black on 32-bit phones; `setcap` works so snapd finishes installing;
+  GNOME Web is installed on 32-bit desktops and WebKit programs start without Android's blocked
+  sandbox; `login USER`, `swapon` and `swapoff` behave correctly; send/recv are faster on 32-bit ARM.
+
 ## 1.30.13 (2026-12-25)
 
 ### Fixed

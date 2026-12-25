@@ -1,0 +1,282 @@
+name: Build Standard Release APK (Fork)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Version name for this release (e.g. 1.30.13.1); used for the tag v<version>"
+        required: true
+        default: "1.30.13.1"
+      publish:
+        description: "Publish a GitHub Release on this fork after all checks pass"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    name: Test, sign and release standard APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+
+      - name: Accept Android SDK Licenses
+        run: |
+          export ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          export PATH=$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$PATH
+          yes | sdkmanager --licenses || true
+
+      - name: Cache Android NDK and CMake
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cache-ndk
+        with:
+          path: |
+            /usr/local/lib/android/sdk/ndk/26.1.10909125
+            /usr/local/lib/android/sdk/cmake/3.22.1
+          key: ndk-26.1.10909125-cmake-3.22.1
+
+      - name: Install Android NDK and CMake
+        if: steps.cache-ndk.outputs.cache-hit != 'true'
+        run: |
+          export ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          export PATH=$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$PATH
+          sdkmanager --install "ndk;26.1.10909125" "cmake;3.22.1"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+
+      - name: Make Gradle Wrapper Executable
+        run: chmod +x gradlew
+
+      - name: Prepare Persistent CI Signing Key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CORTEX_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.CORTEX_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CORTEX_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.CORTEX_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Missing CORTEX_KEYSTORE_BASE64 / CORTEX_KEYSTORE_PASSWORD / CORTEX_KEY_ALIAS / CORTEX_KEY_PASSWORD repository secrets"
+            exit 1
+          fi
+          KEYSTORE="$RUNNER_TEMP/cortex-ci-signing.p12"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > "$KEYSTORE"
+          chmod 600 "$KEYSTORE"
+          echo "RELEASE_STORE_FILE=$KEYSTORE" >> "$GITHUB_ENV"
+          echo "RELEASE_STORE_TYPE=PKCS12" >> "$GITHUB_ENV"
+          echo "RELEASE_STORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "RELEASE_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "RELEASE_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Determine Release Version
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "push" ]; then
+            VERSION_NAME="${GITHUB_REF_NAME#v}"
+          else
+            VERSION_NAME="${{ inputs.version_name }}"
+          fi
+          case "$VERSION_NAME" in
+            ''|*[!0-9.]*|.*|*.) echo "::error::Invalid version name '$VERSION_NAME'"; exit 1 ;;
+          esac
+          echo "CI_VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=v$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "Release version: $VERSION_NAME (tag v$VERSION_NAME)"
+
+      - name: Check Translations
+        run: python3 scripts/check-translations.py
+
+      - name: Prepare Bootstrap Runtime Assets
+        run: |
+          set -euo pipefail
+          # Runtime assets are taken from the matching upstream release; the source code in this
+          # branch already includes the fork changes and the upstream v1.30.13 merge.
+          TAG="v1.30.13"
+          BASE="https://github.com/ssfuisu/cortex/releases/download/$TAG"
+          mkdir -p /tmp/cortex-runtime-assets
+          curl -fsSL --retry 3 -o /tmp/cortex-runtime-arm64.apk "$BASE/Cortex-arm64-v8a-signed.apk"
+          curl -fsSL --retry 3 -o /tmp/cortex-runtime-arm32.apk "$BASE/Cortex-armeabi-v7a-signed.apk"
+          unzip -q -o /tmp/cortex-runtime-arm64.apk 'assets/bootstrap-arm64.tar.zst' 'assets/libcortex-hook-arm64.so' 'assets/devpkgs-arm64.tar' 'assets/runtimepkgs-arm64.tar' -d /tmp/cortex-runtime-assets
+          unzip -q -o /tmp/cortex-runtime-arm32.apk 'assets/bootstrap-arm.tar.zst' 'assets/libcortex-hook-arm.so' 'assets/devpkgs-arm.tar' 'assets/runtimepkgs-arm.tar' -d /tmp/cortex-runtime-assets
+          cp /tmp/cortex-runtime-assets/assets/* app/src/main/assets/
+          ls -lh app/src/main/assets/bootstrap-* app/src/main/assets/libcortex-hook-* app/src/main/assets/*pkgs-*
+
+      - name: Run Native, Shell, Unit Tests and Lint
+        run: |
+          set -euo pipefail
+          gcc -std=gnu11 -O2 -Wall -Wextra -pthread tests/native/test_cortex_native.c app/src/main/cpp/zstd/zstd_decoder.c -o /tmp/test_cortex_native -ldl
+          /tmp/test_cortex_native
+          bash tests/scripts/test_shell_scripts.sh
+          python3 -m unittest discover -s tests/scripts -p 'test_dev_overlay.py'
+          ./gradlew testDebugUnitTest lintDebug --build-cache --parallel --stacktrace
+
+      - name: Build Signed Standard Release APK
+        run: ./gradlew assembleRelease --build-cache --parallel --stacktrace
+
+      - name: Prepare and Verify Standard Release APK
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          BUILD_TOOLS=$(find "$SDK/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          ZIPALIGN="$BUILD_TOOLS/zipalign"
+          AAPT2="$BUILD_TOOLS/aapt2"
+          mkdir -p release-apks
+
+          raw_for() {
+            find app/build/outputs/apk/release -name "*$1*.apk" | head -n 1
+          }
+          ARM64_RAW=$(raw_for arm64-v8a)
+          ARM32_RAW=$(raw_for armeabi-v7a)
+          echo "Found 64-bit APK: $ARM64_RAW"
+          echo "Found 32-bit APK: $ARM32_RAW"
+          test -n "$ARM64_RAW"
+          test -n "$ARM32_RAW"
+
+          sign_apk() {
+            "$APKSIGNER" sign \
+              --ks "$RELEASE_STORE_FILE" --ks-type "$RELEASE_STORE_TYPE" --ks-key-alias "$RELEASE_KEY_ALIAS" \
+              --ks-pass "pass:$RELEASE_STORE_PASSWORD" --key-pass "pass:$RELEASE_KEY_PASSWORD" \
+              --out "$2" "$1"
+          }
+
+          # Remove the other architecture's runtime assets to keep each download smaller, then align
+          # and re-sign with the persistent fork key.
+          zip -d "$ARM64_RAW" "assets/bootstrap-arm.tar*" "assets/devpkgs-arm.tar*" "assets/runtimepkgs-arm.tar*" "assets/libcortex-hook-arm.so" || true
+          "$ZIPALIGN" -f -p 4 "$ARM64_RAW" release-apks/arm64-aligned.apk
+          sign_apk release-apks/arm64-aligned.apk release-apks/Cortex-arm64-v8a-signed.apk
+          rm -f release-apks/arm64-aligned.apk
+
+          zip -d "$ARM32_RAW" "assets/bootstrap-arm64.tar*" "assets/devpkgs-arm64.tar*" "assets/runtimepkgs-arm64.tar*" "assets/libcortex-hook-arm64.so" || true
+          "$ZIPALIGN" -f -p 4 "$ARM32_RAW" release-apks/arm32-aligned.apk
+          sign_apk release-apks/arm32-aligned.apk release-apks/Cortex-armeabi-v7a-signed.apk
+          rm -f release-apks/arm32-aligned.apk
+
+          EXPECTED=$(keytool -list -v -keystore "$RELEASE_STORE_FILE" -storetype "$RELEASE_STORE_TYPE" -storepass "$RELEASE_STORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS" | awk '/SHA256:/{print $2; exit}' | tr -d ':' | tr 'A-F' 'a-f')
+          echo "Persistent keystore SHA-256: $EXPECTED"
+          test -n "$EXPECTED"
+
+          for apk in release-apks/Cortex-arm64-v8a-signed.apk release-apks/Cortex-armeabi-v7a-signed.apk; do
+            echo "Verifying $apk"
+            CERT_OUT=$("$APKSIGNER" verify --verbose --print-certs "$apk")
+            echo "$CERT_OUT"
+            ! echo "$CERT_OUT" | grep -qi "Android Debug" || { echo "ERROR: $apk is signed with an Android Debug certificate"; exit 1; }
+            echo "$CERT_OUT" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" || { echo "ERROR: $apk has no valid v2 signature"; exit 1; }
+            echo "$CERT_OUT" | grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" || { echo "ERROR: $apk has no valid v3 signature"; exit 1; }
+            ACTUAL=$(echo "$CERT_OUT" | awk '/certificate SHA-256 digest:/{print $NF; exit}' | tr -d ':' | tr 'A-F' 'a-f')
+            test "$ACTUAL" = "$EXPECTED" || { echo "ERROR: $apk signer $ACTUAL does not match $EXPECTED"; exit 1; }
+            PACKAGE=$("$AAPT2" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n 1)
+            VERSION_NAME=$("$AAPT2" dump badging "$apk" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -n 1)
+            VERSION_CODE=$("$AAPT2" dump badging "$apk" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -n 1)
+            echo "  package=$PACKAGE versionName=$VERSION_NAME versionCode=$VERSION_CODE"
+            test "$PACKAGE" = "org.cortex.terminal"
+            test "$VERSION_NAME" = "$CI_VERSION_NAME"
+            test -n "$VERSION_CODE"
+            test "$VERSION_CODE" -gt 130130
+            unzip -l "$apk" | grep -q 'assets/fonts/JetBrainsMonoNerdFontMono-Regular.ttf'
+            unzip -l "$apk" | grep -q 'assets/fonts/IBMPlexSansThaiLooped-Regular.ttf'
+            unzip -l "$apk" | grep -q 'assets/scripts/install-basic-tools.sh'
+            unzip -l "$apk" | grep -q 'ic_launcher'
+          done
+
+          # Native libraries must keep 16 KB page alignment so Android 15+ can load them.
+          rm -rf /tmp/apk-check && mkdir -p /tmp/apk-check
+          unzip -q release-apks/Cortex-arm64-v8a-signed.apk "lib/arm64-v8a/libcortex-pty.so" "lib/arm64-v8a/libcortex-exec.so" -d /tmp/apk-check
+          python3 - <<'PY'
+          import subprocess, sys
+          for path in ("/tmp/apk-check/lib/arm64-v8a/libcortex-pty.so", "/tmp/apk-check/lib/arm64-v8a/libcortex-exec.so"):
+              out = subprocess.check_output(["readelf", "-lW", path], text=True)
+              loads = [line.strip() for line in out.splitlines() if line.strip().startswith("LOAD")]
+              if not loads:
+                  print(f"ERROR: No PT_LOAD segments found in {path}")
+                  sys.exit(1)
+              for line in loads:
+                  align_str = line.split()[-1]
+                  align = int(align_str, 16) if align_str.startswith("0x") else int(align_str)
+                  if align < 0x4000:
+                      print(f"ERROR: PT_LOAD alignment {hex(align)} < 0x4000 in {path}: {line}")
+                      sys.exit(1)
+          rel = subprocess.check_output(["readelf", "-r", "/tmp/apk-check/lib/arm64-v8a/libcortex-exec.so"], text=True)
+          if "There are no relocations" not in rel:
+              print(f"ERROR: libcortex-exec.so has relocations:\n{rel}")
+              sys.exit(1)
+          PY
+
+          # Each APK only carries its own architecture's runtime assets.
+          unzip -l release-apks/Cortex-arm64-v8a-signed.apk | grep -q 'assets/bootstrap-arm64.tar.zst'
+          ! unzip -l release-apks/Cortex-arm64-v8a-signed.apk | grep -q 'assets/bootstrap-arm.tar'
+          unzip -l release-apks/Cortex-armeabi-v7a-signed.apk | grep -q 'assets/bootstrap-arm.tar.zst'
+          ! unzip -l release-apks/Cortex-armeabi-v7a-signed.apk | grep -q 'assets/bootstrap-arm64.tar'
+
+          (cd release-apks && sha256sum Cortex-*.apk > SHA256SUMS && cat SHA256SUMS)
+          ls -lh release-apks/
+
+      - name: Upload Standard Release APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cortex-standard-release-apk
+          path: |
+            release-apks/*.apk
+            release-apks/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Prepare Release Notes
+        run: |
+          python3 - <<'PY'
+          import os, re
+          version = os.environ["CI_VERSION_NAME"]
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          match = re.search(r"^## " + re.escape(version) + r".*?(?=^## |\Z)", text, re.M | re.S)
+          if not match:
+              raise SystemExit(f"No CHANGELOG section for {version}")
+          body = match.group(0).strip()
+          open("/tmp/cortex-release-notes.md", "w", encoding="utf-8").write(body + "\n")
+          print(body[:400])
+          PY
+
+      - name: Publish GitHub Release on Fork
+        if: github.event_name == 'push' || inputs.publish == true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="$RELEASE_TAG"
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-apks/Cortex-arm64-v8a-signed.apk release-apks/Cortex-armeabi-v7a-signed.apk release-apks/SHA256SUMS -R "$GITHUB_REPOSITORY" --clobber
+          else
+            TARGET_ARGS=()
+            if ! git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+              TARGET_ARGS=(--target "$GITHUB_SHA")
+            fi
+            gh release create "$TAG" \
+              release-apks/Cortex-arm64-v8a-signed.apk \
+              release-apks/Cortex-armeabi-v7a-signed.apk \
+              release-apks/SHA256SUMS \
+              -R "$GITHUB_REPOSITORY" \
+              --title "Cortex Fork $CI_VERSION_NAME" \
+              --notes-file /tmp/cortex-release-notes.md \
+              "${TARGET_ARGS[@]}"
+          fi

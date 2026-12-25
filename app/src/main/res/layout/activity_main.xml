@@ -11,32 +11,84 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- Top bar: the optional session sidebar button next to the session tabs
-             (colors are set from the terminal's color scheme, see MainActivity.applyChrome) -->
+        <!-- Edit layout: only shown while arranging the bars (Settings > Edit layout) -->
         <LinearLayout
-            android:id="@+id/topBarContainer"
+            android:id="@+id/layoutEditToolbar"
             android:layout_width="match_parent"
-            android:layout_height="40dp"
+            android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:background="@color/cortex_surface_container">
+            android:paddingStart="16dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:visibility="gone">
 
-            <ImageView
-                android:id="@+id/btnTopSidebar"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:padding="10dp"
-                android:src="@drawable/ic_menu"
-                android:contentDescription="@string/open_sessions"
-                android:visibility="gone" />
-
-            <org.cortex.terminal.view.SessionTabsView
-                android:id="@+id/sessionTabs"
+            <TextView
+                android:id="@+id/layoutEditTitle"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:background="@color/cortex_surface_container" />
+                android:text="@string/layout_edit_title"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/btnLayoutReset"
+                style="?android:attr/buttonStyleSmall"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/layout_edit_reset" />
+
+            <Button
+                android:id="@+id/btnLayoutDone"
+                style="?android:attr/buttonStyleSmall"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/layout_edit_done" />
         </LinearLayout>
+
+        <!-- Top bar: the optional session sidebar button next to the session tabs
+             (colors are set from the terminal's color scheme, see MainActivity.applyChrome) -->
+        <FrameLayout
+            android:id="@+id/topBarFrame"
+            android:layout_width="match_parent"
+            android:layout_height="40dp">
+
+            <LinearLayout
+                android:id="@+id/topBarContainer"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:background="@color/cortex_surface_container">
+
+                <ImageView
+                    android:id="@+id/btnTopSidebar"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_menu"
+                    android:contentDescription="@string/open_sessions"
+                    android:visibility="gone" />
+
+                <org.cortex.terminal.view.SessionTabsView
+                    android:id="@+id/sessionTabs"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@color/cortex_surface_container" />
+            </LinearLayout>
+
+            <!-- Resize handle: drag down to make the top bar taller -->
+            <View
+                android:id="@+id/topBarResizeHandle"
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:layout_gravity="bottom|center_horizontal"
+                android:background="@drawable/layout_resize_handle"
+                android:contentDescription="@string/layout_edit_top_handle"
+                android:visibility="gone" />
+        </FrameLayout>
 
         <View
             android:id="@+id/tabsDivider"
@@ -158,26 +210,42 @@
             android:layout_height="1dp"
             android:background="@color/cortex_outline_variant" />
 
-        <!-- Bottom Bar: Virtual Keys Toolbar & Terminal Search Bar with Slide Animation -->
+        <!-- Bottom Bar: the extra keys and terminal search resize together with the bottom bar -->
         <FrameLayout
-            android:id="@+id/bottomBarContainer"
+            android:id="@+id/bottomBarFrame"
             android:layout_width="match_parent"
-            android:layout_height="80dp"
-            android:background="@color/cortex_surface_container">
+            android:layout_height="80dp">
 
-            <!-- 2-Row Extra Keys Keyboard Toolbar -->
-            <org.cortex.terminal.view.ExtraKeysView
-                android:id="@+id/extraKeysView"
+            <!-- Resize handle: drag up to make the bottom bar taller -->
+            <View
+                android:id="@+id/bottomBarResizeHandle"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent" />
-
-            <!-- Terminal Search Bar (slides in from right over/replacing extra keys) -->
-            <org.cortex.terminal.view.TerminalSearchBar
-                android:id="@+id/searchBar"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
+                android:layout_height="28dp"
+                android:layout_gravity="top|center_horizontal"
+                android:background="@drawable/layout_resize_handle"
+                android:contentDescription="@string/layout_edit_bottom_handle"
                 android:visibility="gone" />
 
+            <FrameLayout
+                android:id="@+id/bottomBarContainer"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@color/cortex_surface_container">
+
+                <!-- 2-Row Extra Keys Keyboard Toolbar -->
+                <org.cortex.terminal.view.ExtraKeysView
+                    android:id="@+id/extraKeysView"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <!-- Terminal Search Bar (slides in from right over/replacing extra keys) -->
+                <org.cortex.terminal.view.TerminalSearchBar
+                    android:id="@+id/searchBar"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:visibility="gone" />
+
+            </FrameLayout>
         </FrameLayout>
 
     </LinearLayout>

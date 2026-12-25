@@ -48,6 +48,10 @@
             app:key="sidebar_button_in_top_bar"
             app:summary="@string/pref_sidebar_top_bar_summary"
             app:title="@string/pref_sidebar_top_bar_title" />
+        <Preference
+            app:key="edit_layout"
+            app:summary="@string/pref_edit_layout_summary"
+            app:title="@string/pref_edit_layout_title" />
     </PreferenceCategory>
 
     <PreferenceCategory app:title="@string/pref_cat_remote">

@@ -105,6 +105,14 @@
     <string name="pref_extra_keys_summary" translatable="false">Show the extra keys toolbar below the terminal</string>
     <string name="pref_sidebar_top_bar_title" translatable="false">Session sidebar button in top bar</string>
     <string name="pref_sidebar_top_bar_summary" translatable="false">Place the session sidebar button next to the session tabs; otherwise the keys toolbar menus or edge swipe opens the drawer</string>
+    <string name="pref_edit_layout_title" translatable="false">Edit layout</string>
+    <string name="pref_edit_layout_summary" translatable="false">Drag the top and bottom bars to change their height; sizes are saved separately for portrait and landscape</string>
+    <string name="layout_edit_title" translatable="false">Drag bar edges to resize</string>
+    <string name="layout_edit_reset" translatable="false">Reset</string>
+    <string name="layout_edit_done" translatable="false">Done</string>
+    <string name="layout_edit_reset_done" translatable="false">Bar sizes reset for this orientation</string>
+    <string name="layout_edit_top_handle" translatable="false">Top bar resize handle</string>
+    <string name="layout_edit_bottom_handle" translatable="false">Bottom bar resize handle</string>
 
     <string name="pref_cat_language">Language</string>
     <string name="pref_language_title">App language</string>

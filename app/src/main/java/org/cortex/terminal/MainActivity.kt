@@ -5,9 +5,11 @@ import android.content.res.ColorStateList
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.MotionEvent
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
@@ -41,6 +43,7 @@ import org.cortex.terminal.view.SessionTabsView
 import org.cortex.terminal.view.TerminalSearchBar
 import org.cortex.terminal.view.TerminalView
 import org.cortex.terminal.view.showInChrome
+import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
 
@@ -54,6 +57,10 @@ class MainActivity : AppCompatActivity() {
          */
         @Volatile
         var pendingSessionCommand: String? = null
+
+        /** Set from Settings when the user chooses Edit layout; applied when the main screen resumes. */
+        @Volatile
+        var pendingLayoutEdit: Boolean = false
 
         // Base-system extraction is process-wide: if the activity is re-created while it runs (a
         // permission dialog, a configuration change, the user re-opening the app) the new instance
@@ -89,6 +96,8 @@ class MainActivity : AppCompatActivity() {
     private var isBootstrapping = false
     private var bootstrapDialog: BootstrapDialog? = null
     private var inputPanelExpanded = false
+    private var editLayoutMode = false
+    private var extraKeysDefaultBottomDp = LayoutSettings.DEFAULT_BOTTOM_DP
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -180,6 +189,7 @@ class MainActivity : AppCompatActivity() {
         }
         sessionManager = CortexService.getOrCreateSessionManager(this)
         setupInputPanel()
+        setupLayoutEditing()
 
         sessionAdapter = SessionAdapter(
             sessionManager = sessionManager,
@@ -509,6 +519,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (pendingLayoutEdit) {
+            pendingLayoutEdit = false
+            editLayoutMode = true
+        }
         applyPreferences()
         // ~/.cortex/keys: what changed while Cortex was away, then each save at once
         applyExtraKeys()
@@ -553,11 +567,8 @@ class MainActivity : AppCompatActivity() {
         val result = extraKeysConfig.loadIfChanged() ?: return
         val rows = result.rows.ifEmpty { ExtraKeysLayout.DEFAULT_ROWS }
         extraKeysView.setKeys(rows)
-        val bar = binding.bottomBarContainer
-        val height = (ExtraKeysView.barHeightDp(rows.size) * resources.displayMetrics.density).toInt()
-        if (bar.layoutParams.height != height) {
-            bar.layoutParams = bar.layoutParams.apply { this.height = height }
-        }
+        extraKeysDefaultBottomDp = ExtraKeysView.barHeightDp(rows.size)
+        applyBarHeights()
         result.error?.let {
             Toast.makeText(this, getString(R.string.extra_keys_error, it), Toast.LENGTH_LONG).show()
         }
@@ -585,7 +596,80 @@ class MainActivity : AppCompatActivity() {
         terminalView.applyTheme()
         applyChrome()
 
+        applyBarHeights()
         applyInterfaceVisibility(prefs)
+    }
+
+    /** Applies the saved top/bottom bar heights for the orientation shown now. */
+    private fun applyBarHeights() {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(this)
+        val orientation = resources.configuration.orientation
+        val density = resources.displayMetrics.density
+        val topDp = LayoutSettings.topHeight(prefs, orientation, LayoutSettings.DEFAULT_TOP_DP)
+        val bottomDp = LayoutSettings.bottomHeight(prefs, orientation, extraKeysDefaultBottomDp)
+        setBarHeight(binding.topBarFrame, (topDp * density).roundToInt())
+        setBarHeight(binding.bottomBarFrame, (bottomDp * density).roundToInt())
+    }
+
+    private fun setBarHeight(frame: View, heightPx: Int) {
+        if (frame.layoutParams.height != heightPx) {
+            frame.layoutParams = frame.layoutParams.apply { height = heightPx }
+            frame.requestLayout()
+        }
+    }
+
+    private fun setupLayoutEditing() {
+        binding.btnLayoutDone.setOnClickListener {
+            editLayoutMode = false
+            applyInterfaceVisibility(PreferenceManager.getDefaultSharedPreferences(this))
+        }
+        binding.btnLayoutReset.setOnClickListener {
+            LayoutSettings.reset(PreferenceManager.getDefaultSharedPreferences(this), resources.configuration.orientation)
+            applyBarHeights()
+            Toast.makeText(this, R.string.layout_edit_reset_done, Toast.LENGTH_SHORT).show()
+        }
+        setupResizeHandle(binding.topBarFrame, binding.topBarResizeHandle, isTop = true)
+        setupResizeHandle(binding.bottomBarFrame, binding.bottomBarResizeHandle, isTop = false)
+    }
+
+    private fun setupResizeHandle(frame: View, handle: View, isTop: Boolean) {
+        var startHeightPx = 0
+        var startY = 0f
+        handle.setOnTouchListener { _, event ->
+            val density = resources.displayMetrics.density
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    startHeightPx = frame.layoutParams.height
+                    startY = event.rawY
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val delta = event.rawY - startY
+                    val min = if (isTop) LayoutSettings.MIN_TOP_DP else LayoutSettings.MIN_BOTTOM_DP
+                    val max = if (isTop) LayoutSettings.MAX_TOP_DP else LayoutSettings.MAX_BOTTOM_DP
+                    val rawDp = ((startHeightPx + if (isTop) delta else -delta) / density).roundToInt()
+                    val dp = rawDp.coerceIn(min, max)
+                    setBarHeight(frame, (dp * density).roundToInt())
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val prefs = PreferenceManager.getDefaultSharedPreferences(this)
+                    val orientation = resources.configuration.orientation
+                    val dp = (frame.layoutParams.height / density).roundToInt()
+                    if (isTop) LayoutSettings.saveTop(prefs, orientation, dp)
+                    else LayoutSettings.saveBottom(prefs, orientation, dp)
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (!::binding.isInitialized) return
+        applyBarHeights()
+        applyInterfaceVisibility(PreferenceManager.getDefaultSharedPreferences(this))
     }
 
     /** Applies every persisted interface visibility/placement choice and keeps Settings reachable. */
@@ -609,12 +693,18 @@ class MainActivity : AppCompatActivity() {
                 InterfaceSettings.DEFAULT_SIDEBAR_IN_TOP_BAR
             )
         )
-        binding.topBarContainer.visibility = if (visibility.topBarVisible) View.VISIBLE else View.GONE
+        binding.topBarFrame.visibility = if (visibility.topBarVisible) View.VISIBLE else View.GONE
+        binding.topBarResizeHandle.visibility =
+            if (editLayoutMode && visibility.topBarVisible) View.VISIBLE else View.GONE
         binding.sessionTabs.visibility = if (visibility.tabsVisible) View.VISIBLE else View.GONE
         binding.btnTopSidebar.visibility = if (visibility.topSidebarVisible) View.VISIBLE else View.GONE
-        binding.btnFloatingSidebar.visibility = if (visibility.floatingSidebarVisible) View.VISIBLE else View.GONE
+        binding.btnFloatingSidebar.visibility =
+            if (visibility.floatingSidebarVisible && !editLayoutMode) View.VISIBLE else View.GONE
         binding.tabsDivider.visibility = if (visibility.tabsDividerVisible) View.VISIBLE else View.GONE
         applyBottomBarVisibility(visibility.extraKeysVisible)
+        binding.bottomBarResizeHandle.visibility =
+            if (editLayoutMode && visibility.extraKeysVisible) View.VISIBLE else View.GONE
+        binding.layoutEditToolbar.visibility = if (editLayoutMode) View.VISIBLE else View.GONE
         binding.btnInputPanelToggle.visibility = if (visibility.inputPanelToggleVisible) View.VISIBLE else View.GONE
         binding.inputPanel.visibility = if (visibility.inputPanelVisible) View.VISIBLE else View.GONE
         binding.btnInputPanelToggle.setText(
@@ -629,7 +719,7 @@ class MainActivity : AppCompatActivity() {
     private fun applyBottomBarVisibility(extraKeysVisible: Boolean) {
         val searching = searchBar.visibility == View.VISIBLE || isSearchAnimating
         val bottomVisible = extraKeysVisible || searching
-        binding.bottomBarContainer.visibility = if (bottomVisible) View.VISIBLE else View.GONE
+        binding.bottomBarFrame.visibility = if (bottomVisible) View.VISIBLE else View.GONE
         binding.keysDivider.visibility = if (bottomVisible) View.VISIBLE else View.GONE
         if (!searching) {
             extraKeysView.visibility = if (extraKeysVisible) View.VISIBLE else View.GONE
@@ -663,9 +753,11 @@ class MainActivity : AppCompatActivity() {
         window.setBackgroundDrawable(ColorDrawable(p.bg))
         drawerLayout.setBackgroundColor(p.bg)
         drawerLayout.setScrimColor(Chrome.withAlpha(Chrome.BLACK, 150))
+        binding.topBarFrame.setBackgroundColor(p.bar)
         binding.topBarContainer.setBackgroundColor(p.bar)
         binding.sessionTabs.applyPalette()
         binding.tabsDivider.setBackgroundColor(p.outline)
+        binding.bottomBarFrame.setBackgroundColor(p.bar)
         binding.bottomBarContainer.setBackgroundColor(p.bar)
         extraKeysView.applyPalette()
         searchBar.applyPalette()
@@ -701,6 +793,19 @@ class MainActivity : AppCompatActivity() {
             sidebarPill
         )
         binding.btnFloatingSidebar.imageTintList = ColorStateList.valueOf(p.text)
+        binding.topBarResizeHandle.backgroundTintList = ColorStateList.valueOf(p.textDim)
+        binding.bottomBarResizeHandle.backgroundTintList = ColorStateList.valueOf(p.textDim)
+        binding.layoutEditToolbar.setBackgroundColor(p.raised)
+        binding.layoutEditTitle.setTextColor(p.text)
+        val editPill = 18 * density
+        binding.btnLayoutReset.background = Chrome.ripple(
+            Chrome.rounded(p.raised, editPill, p.outline, hairline),
+            Chrome.withAlpha(p.accent, 60),
+            editPill
+        )
+        binding.btnLayoutReset.setTextColor(p.text)
+        binding.btnLayoutDone.background = Chrome.buttonBackground(p, editPill, 0, filled = true)
+        binding.btnLayoutDone.setTextColor(p.onAccent)
         binding.btnUpdateCheck.imageTintList = ColorStateList.valueOf(p.accent)
         btnDrawerSettings.imageTintList = ColorStateList.valueOf(p.textDim)
         binding.btnDrawerDesktop.imageTintList = ColorStateList.valueOf(p.textDim)
@@ -842,7 +947,7 @@ class MainActivity : AppCompatActivity() {
             InterfaceSettings.KEY_SHOW_EXTRA_KEYS,
             InterfaceSettings.DEFAULT_SHOW_EXTRA_KEYS
         )
-        binding.bottomBarContainer.visibility = View.VISIBLE
+        binding.bottomBarFrame.visibility = View.VISIBLE
         binding.keysDivider.visibility = View.VISIBLE
         if (!extraKeysVisible) {
             extraKeysView.visibility = View.GONE

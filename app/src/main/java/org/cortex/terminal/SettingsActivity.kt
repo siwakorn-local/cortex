@@ -181,6 +181,13 @@ class SettingsActivity : AppCompatActivity() {
                 true
             }
 
+            // Edit layout: back to the terminal with the bar resize handles shown
+            findPreference<Preference>("edit_layout")?.setOnPreferenceClickListener {
+                org.cortex.terminal.MainActivity.pendingLayoutEdit = true
+                activity?.finish()
+                true
+            }
+
             // The SSH server, started in a new session where its output (the first time: the
             // installation of openssh-server) and how to connect can be read
             findPreference<Preference>("ssh_server")?.setOnPreferenceClickListener {

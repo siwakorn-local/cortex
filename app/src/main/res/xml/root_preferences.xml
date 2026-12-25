@@ -32,6 +32,24 @@
             app:title="@string/pref_session_tabs_title" />
     </PreferenceCategory>
 
+    <PreferenceCategory app:title="@string/pref_cat_interface">
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="show_input_panel"
+            app:summary="@string/pref_input_panel_summary"
+            app:title="@string/pref_input_panel_title" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="show_extra_keys"
+            app:summary="@string/pref_extra_keys_summary"
+            app:title="@string/pref_extra_keys_title" />
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="sidebar_button_in_top_bar"
+            app:summary="@string/pref_sidebar_top_bar_summary"
+            app:title="@string/pref_sidebar_top_bar_title" />
+    </PreferenceCategory>
+
     <PreferenceCategory app:title="@string/pref_cat_remote">
         <Preference
             app:key="ssh_server"

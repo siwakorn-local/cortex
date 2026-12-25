@@ -23,6 +23,7 @@
 
     <!-- Sessions drawer -->
     <string name="drawer_sessions">Sessions</string>
+    <string name="open_sessions" translatable="false">Open session sidebar</string>
     <string name="drawer_keyboard">Keyboard</string>
     <string name="drawer_new_session">+ New session</string>
     <string name="session_label">Session %1$d</string>
@@ -96,6 +97,14 @@
     <string name="pref_side_margin_title">Side margins</string>
     <string name="pref_session_tabs_title">Session tabs</string>
     <string name="pref_session_tabs_summary">A strip above the terminal for switching between sessions and starting new ones</string>
+
+    <string name="pref_cat_interface" translatable="false">Interface</string>
+    <string name="pref_input_panel_title" translatable="false">Text input panel</string>
+    <string name="pref_input_panel_summary" translatable="false">Show the external text input toggle above the terminal (hidden by default)</string>
+    <string name="pref_extra_keys_title" translatable="false">Extra key toolbar</string>
+    <string name="pref_extra_keys_summary" translatable="false">Show the extra keys toolbar below the terminal</string>
+    <string name="pref_sidebar_top_bar_title" translatable="false">Session sidebar button in top bar</string>
+    <string name="pref_sidebar_top_bar_summary" translatable="false">Place the session sidebar button next to the session tabs; otherwise the keys toolbar menus or edge swipe opens the drawer</string>
 
     <string name="pref_cat_language">Language</string>
     <string name="pref_language_title">App language</string>

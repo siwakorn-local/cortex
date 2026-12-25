@@ -11,12 +11,32 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- One tab for each session (colors are set from the terminal's color scheme, see MainActivity.applyChrome) -->
-        <org.cortex.terminal.view.SessionTabsView
-            android:id="@+id/sessionTabs"
+        <!-- Top bar: the optional session sidebar button next to the session tabs
+             (colors are set from the terminal's color scheme, see MainActivity.applyChrome) -->
+        <LinearLayout
+            android:id="@+id/topBarContainer"
             android:layout_width="match_parent"
             android:layout_height="40dp"
-            android:background="@color/cortex_surface_container" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="@color/cortex_surface_container">
+
+            <ImageView
+                android:id="@+id/btnTopSidebar"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:padding="10dp"
+                android:src="@drawable/ic_menu"
+                android:contentDescription="@string/open_sessions"
+                android:visibility="gone" />
+
+            <org.cortex.terminal.view.SessionTabsView
+                android:id="@+id/sessionTabs"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@color/cortex_surface_container" />
+        </LinearLayout>
 
         <View
             android:id="@+id/tabsDivider"
@@ -24,12 +44,28 @@
             android:layout_height="1dp"
             android:background="@color/cortex_outline_variant" />
 
-        <!-- Terminal Display Surface -->
-        <org.cortex.terminal.view.TerminalView
-            android:id="@+id/terminalView"
+        <!-- Terminal Display Surface, with a compact sidebar fallback when both bars are unavailable -->
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1" />
+            android:layout_weight="1">
+
+            <org.cortex.terminal.view.TerminalView
+                android:id="@+id/terminalView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <ImageView
+                android:id="@+id/btnFloatingSidebar"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_gravity="top|start"
+                android:layout_margin="8dp"
+                android:padding="9dp"
+                android:src="@drawable/ic_menu"
+                android:contentDescription="@string/open_sessions"
+                android:visibility="gone" />
+        </FrameLayout>
 
         <!-- External text input: a normal EditText panel that types into the active session -->
         <TextView

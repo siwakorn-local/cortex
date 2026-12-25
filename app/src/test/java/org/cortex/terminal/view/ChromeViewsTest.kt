@@ -155,9 +155,13 @@ class ChromeViewsTest {
     @Test
     fun theMainScreenInflatesWithItsTabsKeysAndDrawer() {
         val binding = ActivityMainBinding.inflate(LayoutInflater.from(activity))
+        assertNotNull(binding.topBarContainer)
         assertNotNull(binding.sessionTabs)
+        assertNotNull(binding.btnTopSidebar)
+        assertNotNull(binding.btnFloatingSidebar)
         assertNotNull(binding.terminalView)
         assertNotNull(binding.extraKeysView)
+        assertNotNull(binding.btnInputPanelToggle)
         assertNotNull(binding.btnDrawerNewSession)
         assertNotNull(binding.btnDrawerSettings)
     }

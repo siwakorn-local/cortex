@@ -88,6 +88,7 @@ class MainActivity : AppCompatActivity() {
     private val applyExtraKeysRunnable = Runnable { applyExtraKeys() }
     private var isBootstrapping = false
     private var bootstrapDialog: BootstrapDialog? = null
+    private var inputPanelExpanded = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -136,13 +137,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         extraKeysView.terminalView = terminalView
-        extraKeysView.onMenuClick = {
-            if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
-                drawerLayout.closeDrawer(GravityCompat.START)
-            } else {
-                drawerLayout.openDrawer(GravityCompat.START)
-            }
-        }
+        extraKeysView.onMenuClick = { openOrCloseSessionsDrawer() }
+        binding.btnTopSidebar.setOnClickListener { openOrCloseSessionsDrawer() }
+        binding.btnFloatingSidebar.setOnClickListener { openOrCloseSessionsDrawer() }
 
         // ---- Terminal search (FIND key / swipe right-to-left) ----
         extraKeysView.onSearchToggle = { showTerminalSearch(animated = true) }
@@ -363,25 +360,32 @@ class MainActivity : AppCompatActivity() {
     private fun setupInputPanel() {
         val prefs = PreferenceManager.getDefaultSharedPreferences(this)
         val edit = binding.inputPanelEdit
-        val panel = binding.inputPanel
         val toggle = binding.btnInputPanelToggle
         val keep = binding.inputPanelKeep
-        keep.isChecked = prefs.getBoolean("input_panel_keep", false)
+        keep.isChecked = prefs.getBoolean(InterfaceSettings.KEY_INPUT_PANEL_KEEP, false)
         keep.setOnCheckedChangeListener { _, checked ->
-            prefs.edit().putBoolean("input_panel_keep", checked).apply()
+            prefs.edit().putBoolean(InterfaceSettings.KEY_INPUT_PANEL_KEEP, checked).apply()
         }
+        inputPanelExpanded = prefs.getBoolean(
+            InterfaceSettings.KEY_INPUT_PANEL_EXPANDED,
+            InterfaceSettings.DEFAULT_INPUT_PANEL_EXPANDED
+        )
         fun setExpanded(expanded: Boolean, focus: Boolean) {
-            panel.visibility = if (expanded) View.VISIBLE else View.GONE
-            toggle.setText(if (expanded) R.string.input_panel_hide else R.string.input_panel_show)
-            prefs.edit().putBoolean("input_panel_expanded", expanded).apply()
-            if (expanded && focus) {
+            inputPanelExpanded = expanded
+            prefs.edit().putBoolean(InterfaceSettings.KEY_INPUT_PANEL_EXPANDED, expanded).apply()
+            applyInterfaceVisibility(prefs)
+            if (expanded && focus && prefs.getBoolean(
+                    InterfaceSettings.KEY_SHOW_INPUT_PANEL,
+                    InterfaceSettings.DEFAULT_SHOW_INPUT_PANEL
+                )
+            ) {
                 edit.requestFocus()
                 val imm = getSystemService(INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
                 imm?.showSoftInput(edit, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
             }
         }
-        setExpanded(prefs.getBoolean("input_panel_expanded", false), focus = false)
-        toggle.setOnClickListener { setExpanded(panel.visibility != View.VISIBLE, focus = true) }
+        setExpanded(inputPanelExpanded, focus = false)
+        toggle.setOnClickListener { setExpanded(!inputPanelExpanded, focus = true) }
         binding.inputPanelClear.setOnClickListener { edit.setText("") }
         binding.inputPanelEnter.setOnClickListener {
             val session = activeInputSession() ?: return@setOnClickListener
@@ -581,9 +585,70 @@ class MainActivity : AppCompatActivity() {
         terminalView.applyTheme()
         applyChrome()
 
-        val showTabs = prefs.getBoolean("show_session_tabs", true)
-        binding.sessionTabs.visibility = if (showTabs) View.VISIBLE else View.GONE
-        binding.tabsDivider.visibility = if (showTabs) View.VISIBLE else View.GONE
+        applyInterfaceVisibility(prefs)
+    }
+
+    /** Applies every persisted interface visibility/placement choice and keeps Settings reachable. */
+    private fun applyInterfaceVisibility(prefs: android.content.SharedPreferences) {
+        val visibility = InterfaceSettings.resolve(
+            showInputPanel = prefs.getBoolean(
+                InterfaceSettings.KEY_SHOW_INPUT_PANEL,
+                InterfaceSettings.DEFAULT_SHOW_INPUT_PANEL
+            ),
+            inputPanelExpanded = inputPanelExpanded,
+            showExtraKeys = prefs.getBoolean(
+                InterfaceSettings.KEY_SHOW_EXTRA_KEYS,
+                InterfaceSettings.DEFAULT_SHOW_EXTRA_KEYS
+            ),
+            showSessionTabs = prefs.getBoolean(
+                InterfaceSettings.KEY_SHOW_SESSION_TABS,
+                InterfaceSettings.DEFAULT_SHOW_SESSION_TABS
+            ),
+            sidebarInTopBar = prefs.getBoolean(
+                InterfaceSettings.KEY_SIDEBAR_IN_TOP_BAR,
+                InterfaceSettings.DEFAULT_SIDEBAR_IN_TOP_BAR
+            )
+        )
+        binding.topBarContainer.visibility = if (visibility.topBarVisible) View.VISIBLE else View.GONE
+        binding.sessionTabs.visibility = if (visibility.tabsVisible) View.VISIBLE else View.GONE
+        binding.btnTopSidebar.visibility = if (visibility.topSidebarVisible) View.VISIBLE else View.GONE
+        binding.btnFloatingSidebar.visibility = if (visibility.floatingSidebarVisible) View.VISIBLE else View.GONE
+        binding.tabsDivider.visibility = if (visibility.tabsDividerVisible) View.VISIBLE else View.GONE
+        applyBottomBarVisibility(visibility.extraKeysVisible)
+        binding.btnInputPanelToggle.visibility = if (visibility.inputPanelToggleVisible) View.VISIBLE else View.GONE
+        binding.inputPanel.visibility = if (visibility.inputPanelVisible) View.VISIBLE else View.GONE
+        binding.btnInputPanelToggle.setText(
+            if (visibility.inputPanelExpanded) R.string.input_panel_hide else R.string.input_panel_show
+        )
+    }
+
+    /**
+     * The extra keys toolbar can be hidden in Settings, but Terminal search uses the same bottom
+     * bar: keep it on screen while the search field is visible and hide it again afterwards.
+     */
+    private fun applyBottomBarVisibility(extraKeysVisible: Boolean) {
+        val searching = searchBar.visibility == View.VISIBLE || isSearchAnimating
+        val bottomVisible = extraKeysVisible || searching
+        binding.bottomBarContainer.visibility = if (bottomVisible) View.VISIBLE else View.GONE
+        binding.keysDivider.visibility = if (bottomVisible) View.VISIBLE else View.GONE
+        if (!searching) {
+            extraKeysView.visibility = if (extraKeysVisible) View.VISIBLE else View.GONE
+        }
+    }
+
+    private fun updateBottomBarVisibility() {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(this)
+        applyBottomBarVisibility(
+            prefs.getBoolean(InterfaceSettings.KEY_SHOW_EXTRA_KEYS, InterfaceSettings.DEFAULT_SHOW_EXTRA_KEYS)
+        )
+    }
+
+    private fun openOrCloseSessionsDrawer() {
+        if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
+            drawerLayout.closeDrawer(GravityCompat.START)
+        } else {
+            drawerLayout.openDrawer(GravityCompat.START)
+        }
     }
 
     /**
@@ -598,6 +663,7 @@ class MainActivity : AppCompatActivity() {
         window.setBackgroundDrawable(ColorDrawable(p.bg))
         drawerLayout.setBackgroundColor(p.bg)
         drawerLayout.setScrimColor(Chrome.withAlpha(Chrome.BLACK, 150))
+        binding.topBarContainer.setBackgroundColor(p.bar)
         binding.sessionTabs.applyPalette()
         binding.tabsDivider.setBackgroundColor(p.outline)
         binding.bottomBarContainer.setBackgroundColor(p.bar)
@@ -626,6 +692,15 @@ class MainActivity : AppCompatActivity() {
         layoutUpdateBadge.background = iconButton()
         btnDrawerSettings.background = iconButton()
         binding.btnDrawerDesktop.background = iconButton()
+        binding.btnTopSidebar.background = iconButton()
+        binding.btnTopSidebar.imageTintList = ColorStateList.valueOf(p.text)
+        val sidebarPill = 20 * density
+        binding.btnFloatingSidebar.background = Chrome.ripple(
+            Chrome.rounded(p.raised, sidebarPill, p.outline, hairline),
+            Chrome.withAlpha(p.accent, 70),
+            sidebarPill
+        )
+        binding.btnFloatingSidebar.imageTintList = ColorStateList.valueOf(p.text)
         binding.btnUpdateCheck.imageTintList = ColorStateList.valueOf(p.accent)
         btnDrawerSettings.imageTintList = ColorStateList.valueOf(p.textDim)
         binding.btnDrawerDesktop.imageTintList = ColorStateList.valueOf(p.textDim)
@@ -761,6 +836,18 @@ class MainActivity : AppCompatActivity() {
         if (searchBar.visibility == View.VISIBLE && !isSearchAnimating) return
         if (isSearchAnimating) return
 
+        // Search shares the bottom bar with the extra keys; show it even when that bar is hidden.
+        val prefs = PreferenceManager.getDefaultSharedPreferences(this)
+        val extraKeysVisible = prefs.getBoolean(
+            InterfaceSettings.KEY_SHOW_EXTRA_KEYS,
+            InterfaceSettings.DEFAULT_SHOW_EXTRA_KEYS
+        )
+        binding.bottomBarContainer.visibility = View.VISIBLE
+        binding.keysDivider.visibility = View.VISIBLE
+        if (!extraKeysVisible) {
+            extraKeysView.visibility = View.GONE
+        }
+
         val width = extraKeysView.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
         val widthF = width.toFloat()
 
@@ -817,15 +904,20 @@ class MainActivity : AppCompatActivity() {
             searchBar.visibility = View.GONE
             searchBar.translationX = 0f
             terminalView.clearSearch()
-            extraKeysView.visibility = View.VISIBLE
             extraKeysView.translationX = 0f
             extraKeysView.alpha = 1f
+            updateBottomBarVisibility()
             return
         }
 
         isSearchAnimating = true
 
-        extraKeysView.visibility = View.VISIBLE
+        val prefs = PreferenceManager.getDefaultSharedPreferences(this)
+        val extraKeysVisible = prefs.getBoolean(
+            InterfaceSettings.KEY_SHOW_EXTRA_KEYS,
+            InterfaceSettings.DEFAULT_SHOW_EXTRA_KEYS
+        )
+        extraKeysView.visibility = if (extraKeysVisible) View.VISIBLE else View.GONE
         extraKeysView.translationX = -widthF
         extraKeysView.alpha = 0f
 
@@ -849,6 +941,7 @@ class MainActivity : AppCompatActivity() {
             .setInterpolator(DecelerateInterpolator())
             .withEndAction {
                 isSearchAnimating = false
+                updateBottomBarVisibility()
             }
             .start()
     }

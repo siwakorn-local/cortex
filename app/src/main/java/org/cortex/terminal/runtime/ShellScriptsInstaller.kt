@@ -91,6 +91,17 @@ object ShellScriptsInstaller {
         }
     }
 
+    /** Installs `cortex-install-tools`, which installs the basic command-line tools with apt. */
+    fun ensureBasicToolsInstaller(root: File, context: Context? = null) {
+        try {
+            val fallback = "#!/bin/bash\necho 'cortex-install-tools is not available in this build.' >&2\nexit 1\n"
+            val script = loadAssetScript(context, "install-basic-tools.sh", fallback)
+            FileInstaller.install(File(root, "usr/local/bin/cortex-install-tools"), script, 493) // 0755
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to install basic tools installer", e)
+        }
+    }
+
     /** Installs `cortex-backup` (back up / restore the home directory) into /usr/local/bin. */
     fun ensureBackupTool(root: File, context: Context? = null) {
         try {
@@ -371,6 +382,8 @@ object ShellScriptsInstaller {
 
             val localBin = File(root, "usr/local/bin")
             if (!localBin.exists()) localBin.mkdirs()
+
+            ensureBasicToolsInstaller(root, context)
 
             val suFile = File(localBin, "su")
             try {

@@ -174,6 +174,13 @@ class ChromeViewsTest {
     }
 
     @Test
+    fun theBasicToolsDialogHasProgressAndStatus() {
+        val view = LayoutInflater.from(activity).inflate(R.layout.dialog_basic_tools, null)
+        assertNotNull(view.findViewById<View>(R.id.basicToolsProgress))
+        assertNotNull(view.findViewById<View>(R.id.basicToolsStatus))
+    }
+
+    @Test
     fun theFirstStartDialogShowsTheProgress() {
         val dialog = BootstrapDialog(activity)
         dialog.show()

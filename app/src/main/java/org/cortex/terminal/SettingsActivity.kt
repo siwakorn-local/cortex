@@ -97,6 +97,8 @@ class SettingsActivity : AppCompatActivity() {
                 else -> getString(R.string.pref_desktop_open_installed, getString(R.string.desktop_kind_xfce))
             }
             findPreference<Preference>("desktop_remove")?.isVisible = kind != null
+            findPreference<Preference>("install_basic_tools")?.summary =
+                BasicToolsInstaller.statusSummary(requireContext())
         }
 
         override fun onDisplayPreferenceDialog(preference: Preference) {
@@ -179,6 +181,17 @@ class SettingsActivity : AppCompatActivity() {
                     startActivity(intent)
                 } catch (e: Exception) {}
                 true
+            }
+
+            // Basic tools: first-launch installer can be run or retried from here
+            findPreference<Preference>("install_basic_tools")?.let { pref ->
+                pref.summary = BasicToolsInstaller.statusSummary(requireContext())
+                pref.setOnPreferenceClickListener {
+                    BasicToolsInstaller.showDialog(requireActivity()) {
+                        pref.summary = BasicToolsInstaller.statusSummary(pref.context)
+                    }
+                    true
+                }
             }
 
             // Edit layout: back to the terminal with the bar resize handles shown

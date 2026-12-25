@@ -335,6 +335,7 @@ class MainActivity : AppCompatActivity() {
                             terminalView.showKeyboard()
                         }
                         checkAndRequestStoragePermission()
+                        BasicToolsInstaller.maybeOfferFirstLaunch(this)
                     } else {
                         android.widget.Toast.makeText(
                             this,
@@ -549,6 +550,7 @@ class MainActivity : AppCompatActivity() {
                 // Typed ahead: the shell reads it once it is ready
                 createNewSession().write("$command\r")
             }
+            BasicToolsInstaller.maybeOfferFirstLaunch(this)
         }
         terminalView.requestLayout()
         terminalView.postInvalidate()

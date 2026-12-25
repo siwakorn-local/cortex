@@ -54,6 +54,13 @@
             app:title="@string/pref_edit_layout_title" />
     </PreferenceCategory>
 
+    <PreferenceCategory app:title="@string/pref_cat_tools">
+        <Preference
+            app:key="install_basic_tools"
+            app:summary="@string/pref_basic_tools_summary_default"
+            app:title="@string/pref_basic_tools_title" />
+    </PreferenceCategory>
+
     <PreferenceCategory app:title="@string/pref_cat_remote">
         <Preference
             app:key="ssh_server"

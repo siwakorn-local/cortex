@@ -29,6 +29,17 @@ class UpdateManagerTest {
     }
 
     @Test
+    fun backupPathIsReadFromCortexBackupOutput() {
+        val output = "Backing up /data/cortex/{home root} ...\r\n" +
+            "Backup written: /sdcard/Download/cortex-backup-20261225-120000.tar.gz (42M)\r\n"
+        assertEquals(
+            "/sdcard/Download/cortex-backup-20261225-120000.tar.gz",
+            UpdateManager.extractBackupPath(output)
+        )
+        assertEquals(null, UpdateManager.extractBackupPath("Backing up ...\n"))
+    }
+
+    @Test
     fun testIsAuthorizedSignerSingleSignerAndKeyRotation() {
         // Identical active signer
         assertTrue(

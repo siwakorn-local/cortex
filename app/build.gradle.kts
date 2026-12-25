@@ -3,6 +3,18 @@ plugins {
     alias(libs.plugins.kotlin.android)
 }
 
+// Every CI build gets a newer versionCode than the one before it, so the persistent-key signed
+// APK installs in place over the previous build. GITHUB_RUN_NUMBER is monotonic per repository;
+// the run attempt (re-run) adds one more step. Local builds keep the base version.
+val baseVersionCode = 130120
+val ciVersionCode: Int? = run {
+    System.getenv("CI_VERSION_CODE")?.trim()?.toIntOrNull()
+        ?: System.getenv("GITHUB_RUN_NUMBER")?.trim()?.toIntOrNull()?.takeIf { it > 0 }?.let { run ->
+            val attempt = System.getenv("GITHUB_RUN_ATTEMPT")?.trim()?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+            baseVersionCode + run * 10 + (attempt - 1)
+        }
+}
+
 android {
     namespace = "org.cortex.terminal"
     compileSdk = 35
@@ -19,7 +31,7 @@ android {
         // versionCode = MAJOR * 100000 + MINOR * 1000 + PATCH * 10 + FIX, so that a fix release
         // (1.29.4.1 = 129041) fits between two patch releases (1.29.4 was 12904, 1.29.5 is 129050).
         // Every code is larger than every one before the change, so updates install as before.
-        versionCode = 130120
+        versionCode = ciVersionCode ?: baseVersionCode
         versionName = "1.30.12"
         // UbuntuOnDeviceTest (app/src/androidTest), on Firebase Test Lab
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -55,6 +67,7 @@ android {
     val releaseStorePassword = System.getenv("RELEASE_STORE_PASSWORD")
     val releaseKeyAlias = System.getenv("RELEASE_KEY_ALIAS")
     val releaseKeyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+    val releaseStoreType = System.getenv("RELEASE_STORE_TYPE")?.trim()?.takeIf { it.isNotEmpty() }
     val resolvedCustomKeystore = if (!releaseStoreFile.isNullOrEmpty()) {
         val candidate = file(releaseStoreFile)
         if (candidate.exists()) candidate else rootProject.file(releaseStoreFile)
@@ -96,6 +109,7 @@ android {
                 storePassword = activeStorePass as String
                 keyAlias = activeAlias as String
                 keyPassword = activeKeyPass as String
+                if (releaseStoreType != null) storeType = releaseStoreType
             } else {
                 initWith(getByName("debug"))
             }
@@ -115,6 +129,11 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             isDebuggable = true
+            // CI provides the persistent signing key through the environment: sign debug APKs with
+            // it too, so every build installs over the previous one instead of getting a new key.
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

@@ -174,6 +174,13 @@ class ChromeViewsTest {
     }
 
     @Test
+    fun theUpdateBackupDialogHasProgressAndStatus() {
+        val view = LayoutInflater.from(activity).inflate(R.layout.dialog_update_backup, null)
+        assertNotNull(view.findViewById<View>(R.id.backupProgress))
+        assertNotNull(view.findViewById<View>(R.id.backupStatus))
+    }
+
+    @Test
     fun theBasicToolsDialogHasProgressAndStatus() {
         val view = LayoutInflater.from(activity).inflate(R.layout.dialog_basic_tools, null)
         assertNotNull(view.findViewById<View>(R.id.basicToolsProgress))

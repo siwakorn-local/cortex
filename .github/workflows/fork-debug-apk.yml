@@ -62,6 +62,27 @@ jobs:
       - name: Make Gradle Wrapper Executable
         run: chmod +x gradlew
 
+      - name: Prepare Persistent CI Signing Key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CORTEX_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.CORTEX_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CORTEX_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.CORTEX_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Missing CORTEX_KEYSTORE_BASE64 / CORTEX_KEYSTORE_PASSWORD / CORTEX_KEY_ALIAS / CORTEX_KEY_PASSWORD repository secrets"
+            exit 1
+          fi
+          KEYSTORE="$RUNNER_TEMP/cortex-ci-signing.p12"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > "$KEYSTORE"
+          chmod 600 "$KEYSTORE"
+          echo "RELEASE_STORE_FILE=$KEYSTORE" >> "$GITHUB_ENV"
+          echo "RELEASE_STORE_TYPE=PKCS12" >> "$GITHUB_ENV"
+          echo "RELEASE_STORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "RELEASE_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "RELEASE_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+
       - name: Check Translations
         run: python3 scripts/check-translations.py
 
@@ -97,6 +118,26 @@ jobs:
           unzip -l "$APK" | grep -q 'assets/licenses/IBMPlexSansThaiLooped-OFL.txt'
           unzip -l "$APK" | grep -q 'assets/bootstrap-arm64.tar.zst'
           unzip -l "$APK" | grep -q 'assets/libcortex-hook-arm64.so'
+          unzip -l "$APK" | grep -q 'assets/scripts/install-basic-tools.sh'
+
+      - name: Verify Persistent Signing Key and Incremented Version
+        run: |
+          set -euo pipefail
+          APK=$(find app/build/outputs/apk/debug -name '*arm64-v8a*.apk' | head -n 1)
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          BUILD_TOOLS=$(find "$SDK/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          APKSIGNER="$BUILD_TOOLS/apksigner"
+          AAPT2="$BUILD_TOOLS/aapt2"
+          EXPECTED=$(keytool -list -v -keystore "$RELEASE_STORE_FILE" -storetype "$RELEASE_STORE_TYPE" -storepass "$RELEASE_STORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS" | awk '/SHA256:/{print $2; exit}' | tr -d ':' | tr 'A-F' 'a-f')
+          ACTUAL=$("$APKSIGNER" verify --print-certs "$APK" | awk '/certificate SHA-256 digest:/{print $NF; exit}' | tr -d ':' | tr 'A-F' 'a-f')
+          echo "Keystore SHA-256: $EXPECTED"
+          echo "APK SHA-256:      $ACTUAL"
+          test -n "$EXPECTED"
+          test "$EXPECTED" = "$ACTUAL"
+          VERSION_CODE=$("$AAPT2" dump badging "$APK" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -n 1)
+          echo "APK versionCode: $VERSION_CODE (base 130120)"
+          test -n "$VERSION_CODE"
+          test "$VERSION_CODE" -gt 130120
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

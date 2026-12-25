@@ -76,6 +76,16 @@
     <string name="update_verification_failed_message">The downloaded update could not be verified or its digital signature does not match this app.</string>
     <string name="update_install_permission_title">Install Permission Required</string>
     <string name="update_install_permission_message">Cortex needs permission to install downloaded APK updates. Please enable \'Allow from this source\' for Cortex in system settings.</string>
+    <string name="update_signing_mismatch_title" translatable="false">Update signed with a different key</string>
+    <string name="update_signing_mismatch_message" translatable="false">The downloaded APK was signed with a different certificate than the installed app. Android cannot install it as an in-place update, and uninstalling the old app will remove its data. Back up your Cortex home directory and package list before continuing.</string>
+    <string name="update_backup_data" translatable="false">Back up data</string>
+    <string name="update_install_anyway" translatable="false">Install anyway</string>
+    <string name="update_backing_up_title" translatable="false">Backing up Cortex data</string>
+    <string name="update_backup_in_progress" translatable="false">Saving your Cortex home directory and package list…</string>
+    <string name="update_backup_complete_title" translatable="false">Backup complete</string>
+    <string name="update_backup_complete_message" translatable="false">Backup saved to:\n%1$s\n\nYou can now uninstall the old app and install the new APK, or close this dialog and do it later.</string>
+    <string name="update_backup_failed_title" translatable="false">Backup failed</string>
+    <string name="update_backup_failed_message" translatable="false">Cortex could not back up its data:\n%1$s</string>
     <string name="update_installer_failed">Failed to launch installer: %1$s</string>
 
     <!-- Foreground service notification -->

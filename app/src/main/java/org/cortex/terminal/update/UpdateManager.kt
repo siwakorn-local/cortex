@@ -16,6 +16,7 @@ import android.content.res.ColorStateList
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
 import org.cortex.terminal.R
+import org.cortex.terminal.runtime.BootstrapManager
 import org.cortex.terminal.view.Chrome
 import org.cortex.terminal.view.ChromeDialog
 import org.cortex.terminal.view.showInChrome
@@ -632,6 +633,22 @@ object UpdateManager {
     internal fun isVersionUpgrade(installedVersionCode: Long, archiveVersionCode: Long): Boolean =
         archiveVersionCode > installedVersionCode
 
+    internal enum class ApkCompatibility {
+        OK,
+        SIGNATURE_MISMATCH,
+        INVALID
+    }
+
+    /** The path of the backup written by cortex-backup, from its output. */
+    internal fun extractBackupPath(output: String): String? =
+        output.replace("\r", "").lines()
+            .map { it.trim() }
+            .lastOrNull { it.startsWith("Backup written: ") }
+            ?.removePrefix("Backup written: ")
+            ?.substringBefore(" (")
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+
     internal fun isAuthorizedSigner(
         currentActiveSigners: Set<String>,
         archiveActiveSigners: Set<String>,
@@ -663,7 +680,7 @@ object UpdateManager {
         }
     }
 
-    private fun verifyApkSignature(context: Context, apkFile: File): Boolean {
+    private fun verifyApkCompatibility(context: Context, apkFile: File): ApkCompatibility {
         try {
             val pm = context.packageManager
             val currentPkg = context.packageName
@@ -677,11 +694,11 @@ object UpdateManager {
                 @Suppress("DEPRECATION")
                 pm.getPackageArchiveInfo(apkFile.path, PackageManager.GET_SIGNATURES)
             }
-            if (archiveInfo == null) return false
+            if (archiveInfo == null) return ApkCompatibility.INVALID
 
             if (archiveInfo.packageName != currentPkg) {
                 Log.e("UpdateManager", "APK package mismatch: expected $currentPkg, found ${archiveInfo.packageName}")
-                return false
+                return ApkCompatibility.INVALID
             }
 
             val currentInfo: android.content.pm.PackageInfo? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -693,22 +710,22 @@ object UpdateManager {
                 @Suppress("DEPRECATION")
                 pm.getPackageInfo(currentPkg, PackageManager.GET_SIGNATURES)
             }
-            if (currentInfo == null) return false
+            if (currentInfo == null) return ApkCompatibility.INVALID
 
             val currentVerCode = getPackageVersionCode(currentInfo)
             val archiveVerCode = getPackageVersionCode(archiveInfo)
             if (!isVersionUpgrade(currentVerCode, archiveVerCode)) {
                 Log.e("UpdateManager", "APK version downgrade/replay rejected: installed=$currentVerCode, archive=$archiveVerCode")
-                return false
+                return ApkCompatibility.INVALID
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val currentSigning = currentInfo.signingInfo ?: return false
-                val archiveSigning = archiveInfo.signingInfo ?: return false
+                val currentSigning = currentInfo.signingInfo ?: return ApkCompatibility.INVALID
+                val archiveSigning = archiveInfo.signingInfo ?: return ApkCompatibility.INVALID
 
                 if (currentSigning.hasMultipleSigners() != archiveSigning.hasMultipleSigners()) {
-                    Log.e("UpdateManager", "APK multi-signer state mismatch")
-                    return false
+                    Log.w("UpdateManager", "APK multi-signer state mismatch")
+                    return ApkCompatibility.SIGNATURE_MISMATCH
                 }
 
                 val hasMulti = currentSigning.hasMultipleSigners()
@@ -718,54 +735,162 @@ object UpdateManager {
                 val archiveActive = archiveSigning.apkContentsSigners?.map { it.toCharsString() }?.toSet()?.takeIf { it.isNotEmpty() }
                     ?: archiveSigning.signingCertificateHistory?.lastOrNull()?.let { setOf(it.toCharsString()) }
                     ?: emptySet()
+                if (currentActive.isEmpty() || archiveActive.isEmpty()) return ApkCompatibility.INVALID
                 val archiveLineage = archiveSigning.signingCertificateHistory?.map { it.toCharsString() } ?: emptyList()
 
                 if (!isAuthorizedSigner(currentActive, archiveActive, archiveLineage, hasMulti)) {
-                    Log.e("UpdateManager", "APK signing certificate is not authorized for installed application")
-                    return false
+                    Log.w("UpdateManager", "APK signing certificate differs from the installed application")
+                    return ApkCompatibility.SIGNATURE_MISMATCH
                 }
             } else {
                 @Suppress("DEPRECATION")
                 val currentSigs = currentInfo.signatures?.map { it.toCharsString() }?.toSet() ?: emptySet()
                 @Suppress("DEPRECATION")
                 val archiveSigs = archiveInfo.signatures?.map { it.toCharsString() }?.toSet() ?: emptySet()
-                if (currentSigs.isEmpty() || currentSigs != archiveSigs) {
-                    Log.e("UpdateManager", "APK signature does not match installed application")
-                    return false
+                if (currentSigs.isEmpty() || archiveSigs.isEmpty()) return ApkCompatibility.INVALID
+                if (currentSigs != archiveSigs) {
+                    Log.w("UpdateManager", "APK signature differs from the installed application")
+                    return ApkCompatibility.SIGNATURE_MISMATCH
                 }
             }
-            return true
+            return ApkCompatibility.OK
         } catch (e: Exception) {
             Log.e("UpdateManager", "Failed to verify downloaded APK signature", e)
-            return false
+            return ApkCompatibility.INVALID
         }
     }
 
     private fun launchInstall(activity: Activity, apkFile: File) {
         if (activity.isFinishing || activity.isDestroyed) {
-            try { apkFile.delete() } catch (_: Exception) {}
-            cleanUpdatesForce(activity)
+            discardStagedApk(activity, apkFile)
             return
         }
 
         if (!apkFile.exists() || apkFile.length() <= 0L) {
             Toast.makeText(activity, R.string.update_apk_missing, Toast.LENGTH_SHORT).show()
-            try { apkFile.delete() } catch (_: Exception) {}
-            cleanUpdatesForce(activity)
+            discardStagedApk(activity, apkFile)
             return
         }
 
-        if (!verifyApkSignature(activity, apkFile)) {
-            try { apkFile.delete() } catch (_: Exception) {}
-            cleanUpdatesForce(activity)
-            AlertDialog.Builder(activity)
-                .setTitle(R.string.update_verification_failed_title)
-                .setMessage(R.string.update_verification_failed_message)
-                .setPositiveButton(R.string.ok, null)
-                .showInChrome()
-            return
+        when (verifyApkCompatibility(activity, apkFile)) {
+            ApkCompatibility.SIGNATURE_MISMATCH -> {
+                showSignatureMismatchDialog(activity, apkFile)
+                return
+            }
+            ApkCompatibility.INVALID -> {
+                discardStagedApk(activity, apkFile)
+                AlertDialog.Builder(activity)
+                    .setTitle(R.string.update_verification_failed_title)
+                    .setMessage(R.string.update_verification_failed_message)
+                    .setPositiveButton(R.string.ok, null)
+                    .showInChrome()
+                return
+            }
+            ApkCompatibility.OK -> Unit
         }
 
+        launchSystemInstaller(activity, apkFile)
+    }
+
+    private fun discardStagedApk(context: Context, apkFile: File) {
+        try { apkFile.delete() } catch (_: Exception) {}
+        cleanUpdatesForce(context)
+    }
+
+    private fun showSignatureMismatchDialog(activity: Activity, apkFile: File) {
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.update_signing_mismatch_title)
+            .setMessage(R.string.update_signing_mismatch_message)
+            .setPositiveButton(R.string.update_backup_data) { _, _ ->
+                backupBeforeSignatureChange(activity, apkFile)
+            }
+            .setNeutralButton(R.string.update_install_anyway) { _, _ ->
+                launchSystemInstaller(activity, apkFile)
+            }
+            .setNegativeButton(R.string.cancel) { _, _ ->
+                discardStagedApk(activity, apkFile)
+            }
+            .setOnCancelListener {
+                discardStagedApk(activity, apkFile)
+            }
+            .showInChrome()
+    }
+
+    private fun backupBeforeSignatureChange(activity: Activity, apkFile: File) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        val view = LayoutInflater.from(activity).inflate(R.layout.dialog_update_backup, null)
+        val progress = view.findViewById<ProgressBar>(R.id.backupProgress)
+        val status = view.findViewById<TextView>(R.id.backupStatus)
+        val p = Chrome.palette
+        status.setTextColor(p.textDim)
+        progress.progressTintList = ColorStateList.valueOf(p.accent)
+
+        val dialog = AlertDialog.Builder(activity)
+            .setTitle(R.string.update_backing_up_title)
+            .setView(view)
+            .setCancelable(false)
+            .create()
+        ChromeDialog.style(dialog).show()
+
+        val app = activity.applicationContext
+        kotlin.concurrent.thread(name = "Cortex-UpdateBackup") {
+            val output = StringBuilder()
+            val exitCode = try {
+                BootstrapManager.runBackgroundCommand(app, "cortex-backup create") { chunk ->
+                    synchronized(output) {
+                        if (output.length < 65536) output.append(chunk)
+                    }
+                }
+            } catch (e: Exception) {
+                synchronized(output) { output.append(e.localizedMessage ?: e.javaClass.simpleName) }
+                -1
+            }
+            val text = synchronized(output) { output.toString() }
+            mainHandler.post {
+                if (activity.isFinishing || activity.isDestroyed) return@post
+                if (dialog.isShowing) {
+                    try { dialog.dismiss() } catch (_: Exception) {}
+                }
+                if (exitCode == 0) {
+                    val path = extractBackupPath(text) ?: text.trim().takeLast(300)
+                    AlertDialog.Builder(activity)
+                        .setTitle(R.string.update_backup_complete_title)
+                        .setMessage(activity.getString(R.string.update_backup_complete_message, path))
+                        .setPositiveButton(R.string.update_install_anyway) { _, _ ->
+                            launchSystemInstaller(activity, apkFile)
+                        }
+                        .setNegativeButton(R.string.cancel) { _, _ ->
+                            discardStagedApk(activity, apkFile)
+                        }
+                        .setOnCancelListener {
+                            discardStagedApk(activity, apkFile)
+                        }
+                        .showInChrome()
+                } else {
+                    val detail = text.trim().takeLast(500).ifEmpty { activity.getString(R.string.update_backup_failed_message, "") }
+                    AlertDialog.Builder(activity)
+                        .setTitle(R.string.update_backup_failed_title)
+                        .setMessage(activity.getString(R.string.update_backup_failed_message, detail))
+                        .setPositiveButton(R.string.retry) { _, _ ->
+                            backupBeforeSignatureChange(activity, apkFile)
+                        }
+                        .setNegativeButton(R.string.cancel) { _, _ ->
+                            discardStagedApk(activity, apkFile)
+                        }
+                        .setOnCancelListener {
+                            discardStagedApk(activity, apkFile)
+                        }
+                        .showInChrome()
+                }
+            }
+        }
+    }
+
+    private fun launchSystemInstaller(activity: Activity, apkFile: File) {
+        if (activity.isFinishing || activity.isDestroyed) {
+            discardStagedApk(activity, apkFile)
+            return
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             if (!activity.packageManager.canRequestPackageInstalls()) {
                 AlertDialog.Builder(activity)
@@ -775,12 +900,10 @@ object UpdateManager {
                         openUnknownAppSourcesSettings(activity)
                     }
                     .setNegativeButton(R.string.cancel) { _, _ ->
-                        try { apkFile.delete() } catch (_: Exception) {}
-                        cleanUpdatesForce(activity)
+                        discardStagedApk(activity, apkFile)
                     }
                     .setOnCancelListener {
-                        try { apkFile.delete() } catch (_: Exception) {}
-                        cleanUpdatesForce(activity)
+                        discardStagedApk(activity, apkFile)
                     }
                     .showInChrome()
                 return
@@ -803,9 +926,7 @@ object UpdateManager {
             activity.startActivity(installIntent)
         } catch (e: Exception) {
             Toast.makeText(activity, activity.getString(R.string.update_installer_failed, e.localizedMessage), Toast.LENGTH_LONG).show()
-            try { apkFile.delete() } catch (_: Exception) {}
-            cleanUpdatesForce(activity)
+            discardStagedApk(activity, apkFile)
         }
     }
 }
-

@@ -32,6 +32,11 @@
         <item>Everforest</item>
         <item>GitHub Dark</item>
         <item>Ayu Mirage</item>
+        <item>Cortex Dark</item>
+        <item>Cortex Sakura</item>
+        <item>Cortex Jade</item>
+        <item>Cortex Midnight</item>
+        <item>Cortex Mono</item>
     </string-array>
 
     <string-array name="terminal_theme_values" translatable="false">
@@ -49,6 +54,11 @@
         <item>everforest</item>
         <item>github_dark</item>
         <item>ayu_mirage</item>
+        <item>cortex_dark</item>
+        <item>cortex_sakura</item>
+        <item>cortex_jade</item>
+        <item>cortex_midnight</item>
+        <item>cortex_mono</item>
     </string-array>
 
     <!-- Each language is written in its own language so it can be found whatever the current UI language is. -->
@@ -201,5 +211,45 @@
         <item>50</item>
         <item>65</item>
         <item>90</item>
+    </string-array>
+
+    <string-array name="font_family_entries">
+        <item>JetBrains Mono Nerd Font</item>
+        <item>System monospace</item>
+    </string-array>
+
+    <string-array name="font_family_values" translatable="false">
+        <item>jetbrains</item>
+        <item>system</item>
+    </string-array>
+
+    <string-array name="line_height_entries">
+        <item>100% (default)</item>
+        <item>110%</item>
+        <item>125%</item>
+        <item>140%</item>
+        <item>160%</item>
+    </string-array>
+
+    <string-array name="line_height_values" translatable="false">
+        <item>100</item>
+        <item>110</item>
+        <item>125</item>
+        <item>140</item>
+        <item>160</item>
+    </string-array>
+
+    <string-array name="letter_spacing_entries">
+        <item>Default</item>
+        <item>Slight (+0.02 em)</item>
+        <item>Wide (+0.04 em)</item>
+        <item>Extra wide (+0.08 em)</item>
+    </string-array>
+
+    <string-array name="letter_spacing_values" translatable="false">
+        <item>0</item>
+        <item>0.02</item>
+        <item>0.04</item>
+        <item>0.08</item>
     </string-array>
 </resources>

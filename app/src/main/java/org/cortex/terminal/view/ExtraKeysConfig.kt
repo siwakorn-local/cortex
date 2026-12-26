@@ -41,6 +41,38 @@ class ExtraKeysConfig(home: File) {
         ""
     }
 
+    /** The text of the user's key file, or empty when the default toolbar is in use. */
+    fun currentText(): String = read().takeUnless { it == TOO_BIG } ?: ""
+
+    /**
+     * Validates and saves [text] to ~/.cortex/keys. Blank text removes the file and restores the
+     * default toolbar. Returns null on success or the validation/IO error to show to the user.
+     */
+    fun save(text: String): String? {
+        if (text.isBlank()) {
+            return try {
+                if (file.exists() && !file.delete()) "could not remove ${file.path}" else null
+            } catch (e: Exception) {
+                e.message ?: "could not remove ${file.path}"
+            }
+        }
+        val parsed = ExtraKeysLayout.parse(text)
+        parsed.error?.let { return it }
+        return try {
+            dir.mkdirs()
+            // Write beside the target and rename, so the watcher and the terminal never read half a file.
+            val temp = File(dir, "$FILE_NAME.tmp")
+            temp.writeText(text)
+            if (!temp.renameTo(file)) {
+                temp.delete()
+                file.writeText(text)
+            }
+            null
+        } catch (e: Exception) {
+            e.message ?: "could not write ${file.path}"
+        }
+    }
+
     fun writeExample() {
         try {
             FileInstaller.install(example, ExtraKeysLayout.DEFAULT_TEXT + "\n", 420) // 0644

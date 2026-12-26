@@ -578,10 +578,23 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyPreferences() {
         val prefs = PreferenceManager.getDefaultSharedPreferences(this)
-        val fontSizeStr = prefs.getString("terminal_font_size", "11") ?: "11"
-        val fontSize = fontSizeStr.toFloatOrNull() ?: 11f
+        val fontSize = TerminalAppearance.fontSizeSp(
+            prefs.getString("terminal_font_size", "11")
+        )
         terminalView.setTerminalTextSize(fontSize)
-        terminalView.sideMarginDp = prefs.getString("terminal_side_margin", null)?.toFloatOrNull() ?: 4f
+        terminalView.applyAppearance(
+            fontFamily = TerminalAppearance.fontFamily(
+                prefs.getString(TerminalAppearance.KEY_FONT_FAMILY, TerminalAppearance.DEFAULT_FONT_FAMILY)
+            ),
+            lineHeightPercent = TerminalAppearance.lineHeightPercent(
+                prefs.getString(TerminalAppearance.KEY_LINE_HEIGHT, TerminalAppearance.DEFAULT_LINE_HEIGHT_PERCENT.toString())
+            ),
+            letterSpacingEm = TerminalAppearance.letterSpacingEm(
+                prefs.getString(TerminalAppearance.KEY_LETTER_SPACING, TerminalAppearance.DEFAULT_LETTER_SPACING_EM.toString())
+            )
+        )
+        terminalView.sideMarginDp = (prefs.getString("terminal_side_margin", null)?.toFloatOrNull() ?: 4f)
+            .coerceIn(0f, 64f)
 
         val themeKey = prefs.getString("terminal_theme", "amoled") ?: "amoled"
         org.cortex.terminal.emulator.TerminalColor.applyTheme(themeKey)

@@ -53,7 +53,7 @@ class BasicToolsInstallerTest {
         val script = context.assets.open("scripts/install-basic-tools.sh").bufferedReader().use { it.readText() }
         for (pkg in listOf(
             "curl", "ca-certificates", "git", "nano", "unzip", "zip", "file",
-            "python3", "openssh-client", "tmux", "fzf"
+            "python3", "openssh-client", "tmux", "fzf", "chafa"
         )) {
             org.junit.Assert.assertTrue("missing $pkg in installer script", script.contains(pkg))
         }

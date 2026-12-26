@@ -111,6 +111,60 @@ class SettingsActivity : AppCompatActivity() {
             super.onDisplayPreferenceDialog(preference)
         }
 
+        /** Edits ~/.cortex/keys with the same parser and error messages the terminal uses. */
+        private fun showKeysEditor() {
+            val context = requireContext()
+            val config = org.cortex.terminal.view.ExtraKeysConfig(org.cortex.terminal.runtime.Environment.getHomeDir(context))
+            val density = context.resources.displayMetrics.density
+            val editor = android.widget.EditText(context).apply {
+                typeface = android.graphics.Typeface.MONOSPACE
+                textSize = 13f
+                setText(config.currentText().ifBlank { org.cortex.terminal.view.ExtraKeysLayout.DEFAULT_TEXT + "\n" })
+                hint = context.getString(R.string.pref_edit_keys_hint)
+                setHorizontallyScrolling(false)
+                setSingleLine(false)
+                gravity = android.view.Gravity.TOP or android.view.Gravity.START
+                setPadding((14 * density).toInt(), (10 * density).toInt(), (14 * density).toInt(), (10 * density).toInt())
+                isVerticalScrollBarEnabled = true
+            }
+            val container = android.widget.FrameLayout(context).apply { addView(editor) }
+            val dialog = androidx.appcompat.app.AlertDialog.Builder(context)
+                .setTitle(R.string.pref_edit_keys_title)
+                .setView(container)
+                .setPositiveButton(R.string.pref_edit_keys_save, null)
+                .setNeutralButton(R.string.pref_edit_keys_default, null)
+                .setNegativeButton(R.string.cancel, null)
+                .create()
+            org.cortex.terminal.view.ChromeDialog.style(dialog).show()
+            dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
+                val error = config.save(editor.text?.toString() ?: "")
+                if (error != null) {
+                    android.widget.Toast.makeText(
+                        context,
+                        context.getString(R.string.pref_edit_keys_invalid, error),
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    android.widget.Toast.makeText(context, R.string.pref_edit_keys_saved, android.widget.Toast.LENGTH_SHORT).show()
+                    dialog.dismiss()
+                }
+            }
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {
+                val error = config.save("")
+                if (error != null) {
+                    android.widget.Toast.makeText(
+                        context,
+                        context.getString(R.string.pref_edit_keys_save_failed, error),
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    android.widget.Toast.makeText(context, R.string.pref_edit_keys_saved, android.widget.Toast.LENGTH_SHORT).show()
+                    dialog.dismiss()
+                }
+            }
+        }
+
         /** The choices of a list preference in a dialog of the interface's colors (the library's is a gray one). */
         private fun showChoice(pref: ListPreference) {
             val context = requireContext()
@@ -198,6 +252,12 @@ class SettingsActivity : AppCompatActivity() {
             findPreference<Preference>("edit_layout")?.setOnPreferenceClickListener {
                 org.cortex.terminal.MainActivity.pendingLayoutEdit = true
                 activity?.finish()
+                true
+            }
+
+            // Edit the key toolbar in place, with validation before anything is written
+            findPreference<Preference>("edit_keys")?.setOnPreferenceClickListener {
+                showKeysEditor()
                 true
             }
 

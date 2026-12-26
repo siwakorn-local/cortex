@@ -18,6 +18,31 @@
             app:useSimpleSummaryProvider="true" />
 
         <ListPreference
+            app:defaultValue="jetbrains"
+            app:entries="@array/font_family_entries"
+            app:entryValues="@array/font_family_values"
+            app:key="terminal_font_family"
+            app:title="@string/pref_font_family_title"
+            app:summary="@string/pref_font_family_summary"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:defaultValue="100"
+            app:entries="@array/line_height_entries"
+            app:entryValues="@array/line_height_values"
+            app:key="terminal_line_height"
+            app:title="@string/pref_line_height_title"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:defaultValue="0"
+            app:entries="@array/letter_spacing_entries"
+            app:entryValues="@array/letter_spacing_values"
+            app:key="terminal_letter_spacing"
+            app:title="@string/pref_letter_spacing_title"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
             app:defaultValue="4"
             app:entries="@array/side_margin_entries"
             app:entryValues="@array/side_margin_values"
@@ -44,7 +69,7 @@
             app:summary="@string/pref_extra_keys_summary"
             app:title="@string/pref_extra_keys_title" />
         <SwitchPreferenceCompat
-            app:defaultValue="false"
+            app:defaultValue="true"
             app:key="sidebar_button_in_top_bar"
             app:summary="@string/pref_sidebar_top_bar_summary"
             app:title="@string/pref_sidebar_top_bar_title" />
@@ -52,6 +77,10 @@
             app:key="edit_layout"
             app:summary="@string/pref_edit_layout_summary"
             app:title="@string/pref_edit_layout_title" />
+        <Preference
+            app:key="edit_keys"
+            app:summary="@string/pref_edit_keys_summary"
+            app:title="@string/pref_edit_keys_title" />
     </PreferenceCategory>
 
     <PreferenceCategory app:title="@string/pref_cat_tools">

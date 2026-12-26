@@ -108,6 +108,16 @@ class ChromeTest {
     }
 
     @Test
+    fun theFiveCortexThemesAreAvailable() {
+        for (id in listOf("cortex_dark", "cortex_sakura", "cortex_jade", "cortex_midnight", "cortex_mono")) {
+            val scheme = TerminalColor.SCHEMES[id]
+            assertTrue("missing $id", scheme != null)
+            assertEquals(id, scheme!!.id)
+            assertEquals(16, scheme.ansi.size)
+        }
+    }
+
+    @Test
     fun everySchemeIsListedInTheSettings() {
         // res/values/arrays.xml has one entry and one value for each scheme (this test reads the file)
         val candidates = listOf(

@@ -15,7 +15,7 @@ object InterfaceSettings {
     const val DEFAULT_SHOW_INPUT_PANEL = false
     const val DEFAULT_SHOW_EXTRA_KEYS = true
     const val DEFAULT_SHOW_SESSION_TABS = true
-    const val DEFAULT_SIDEBAR_IN_TOP_BAR = false
+    const val DEFAULT_SIDEBAR_IN_TOP_BAR = true
     const val DEFAULT_INPUT_PANEL_EXPANDED = false
 
     data class Visibility(

@@ -365,6 +365,131 @@ object TerminalColor {
                 Color.rgb(0x95, 0xe6, 0xcb), // 14
                 Color.rgb(0xff, 0xff, 0xff)  // 15
             )
+        ),
+        "cortex_dark" to ColorScheme(
+            id = "cortex_dark",
+            displayName = "Cortex Dark",
+            fg = Color.rgb(0xe6, 0xed, 0xf7),
+            bg = Color.rgb(0x10, 0x14, 0x1c),
+            cursor = Color.rgb(0xff, 0x7a, 0x18),
+            ansi = intArrayOf(
+                Color.rgb(0x1b, 0x22, 0x30), // 0
+                Color.rgb(0xff, 0x6b, 0x81), // 1
+                Color.rgb(0x6e, 0xe7, 0xb7), // 2
+                Color.rgb(0xff, 0xd4, 0x79), // 3
+                Color.rgb(0x78, 0xa9, 0xff), // 4
+                Color.rgb(0xd0, 0xa2, 0xff), // 5
+                Color.rgb(0x5f, 0xd4, 0xe4), // 6
+                Color.rgb(0xc7, 0xd0, 0xe0), // 7
+                Color.rgb(0x6b, 0x77, 0x8c), // 8
+                Color.rgb(0xff, 0x8e, 0xa1), // 9
+                Color.rgb(0x8a, 0xf0, 0xc7), // 10
+                Color.rgb(0xff, 0xe0, 0x9b), // 11
+                Color.rgb(0x93, 0xbc, 0xff), // 12
+                Color.rgb(0xdc, 0xb8, 0xff), // 13
+                Color.rgb(0x7d, 0xe3, 0xf0), // 14
+                Color.rgb(0xf4, 0xf7, 0xfb)  // 15
+            )
+        ),
+        "cortex_sakura" to ColorScheme(
+            id = "cortex_sakura",
+            displayName = "Cortex Sakura",
+            fg = Color.rgb(0xf6, 0xe7, 0xef),
+            bg = Color.rgb(0x1b, 0x14, 0x1b),
+            cursor = Color.rgb(0xff, 0x8f, 0xb8),
+            ansi = intArrayOf(
+                Color.rgb(0x2c, 0x22, 0x2d), // 0
+                Color.rgb(0xf2, 0x6d, 0x8f), // 1
+                Color.rgb(0x9c, 0xe0, 0xa8), // 2
+                Color.rgb(0xf5, 0xd7, 0x8a), // 3
+                Color.rgb(0xa8, 0xb9, 0xff), // 4
+                Color.rgb(0xf0, 0x9e, 0xd8), // 5
+                Color.rgb(0x8f, 0xdd, 0xe0), // 6
+                Color.rgb(0xe9, 0xd6, 0xe2), // 7
+                Color.rgb(0x8a, 0x71, 0x86), // 8
+                Color.rgb(0xff, 0x8f, 0xb8), // 9
+                Color.rgb(0xb5, 0xed, 0xbe), // 10
+                Color.rgb(0xff, 0xe7, 0xa8), // 11
+                Color.rgb(0xbf, 0xcf, 0xff), // 12
+                Color.rgb(0xff, 0xb8, 0xe8), // 13
+                Color.rgb(0xa8, 0xed, 0xf0), // 14
+                Color.rgb(0xff, 0xf5, 0xfa)  // 15
+            )
+        ),
+        "cortex_jade" to ColorScheme(
+            id = "cortex_jade",
+            displayName = "Cortex Jade",
+            fg = Color.rgb(0xdd, 0xf3, 0xea),
+            bg = Color.rgb(0x0f, 0x1b, 0x19),
+            cursor = Color.rgb(0x4f, 0xd1, 0xa5),
+            ansi = intArrayOf(
+                Color.rgb(0x18, 0x2b, 0x27), // 0
+                Color.rgb(0xf0, 0x7a, 0x7a), // 1
+                Color.rgb(0x66, 0xd9, 0x9e), // 2
+                Color.rgb(0xe6, 0xcd, 0x7a), // 3
+                Color.rgb(0x6f, 0xb7, 0xf2), // 4
+                Color.rgb(0xc8, 0xa6, 0xf0), // 5
+                Color.rgb(0x5e, 0xd4, 0xc8), // 6
+                Color.rgb(0xc5, 0xe3, 0xda), // 7
+                Color.rgb(0x5a, 0x7d, 0x74), // 8
+                Color.rgb(0xff, 0x99, 0x99), // 9
+                Color.rgb(0x86, 0xf0, 0xba), // 10
+                Color.rgb(0xf7, 0xe3, 0xa0), // 11
+                Color.rgb(0x93, 0xce, 0xff), // 12
+                Color.rgb(0xdf, 0xc2, 0xff), // 13
+                Color.rgb(0x82, 0xec, 0xe0), // 14
+                Color.rgb(0xf2, 0xff, 0xfb)  // 15
+            )
+        ),
+        "cortex_midnight" to ColorScheme(
+            id = "cortex_midnight",
+            displayName = "Cortex Midnight",
+            fg = Color.rgb(0xd8, 0xe2, 0xff),
+            bg = Color.rgb(0x0b, 0x10, 0x26),
+            cursor = Color.rgb(0x7a, 0xa2, 0xff),
+            ansi = intArrayOf(
+                Color.rgb(0x18, 0x22, 0x45), // 0
+                Color.rgb(0xff, 0x7a, 0x90), // 1
+                Color.rgb(0x7d, 0xe0, 0xb0), // 2
+                Color.rgb(0xff, 0xd1, 0x80), // 3
+                Color.rgb(0x8a, 0xb4, 0xff), // 4
+                Color.rgb(0xc3, 0xa6, 0xff), // 5
+                Color.rgb(0x7b, 0xdc, 0xec), // 6
+                Color.rgb(0xbf, 0xcc, 0xed), // 7
+                Color.rgb(0x64, 0x74, 0xa8), // 8
+                Color.rgb(0xff, 0x9a, 0xaa), // 9
+                Color.rgb(0x9c, 0xef, 0xc7), // 10
+                Color.rgb(0xff, 0xe2, 0xa6), // 11
+                Color.rgb(0xa6, 0xc5, 0xff), // 12
+                Color.rgb(0xd8, 0xc1, 0xff), // 13
+                Color.rgb(0x9a, 0xeb, 0xf5), // 14
+                Color.rgb(0xf3, 0xf7, 0xff)  // 15
+            )
+        ),
+        "cortex_mono" to ColorScheme(
+            id = "cortex_mono",
+            displayName = "Cortex Mono",
+            fg = Color.rgb(0xe8, 0xe8, 0xe8),
+            bg = Color.rgb(0x11, 0x11, 0x11),
+            cursor = Color.rgb(0xff, 0xff, 0xff),
+            ansi = intArrayOf(
+                Color.rgb(0x22, 0x22, 0x22), // 0
+                Color.rgb(0xd0, 0xd0, 0xd0), // 1
+                Color.rgb(0xd0, 0xd0, 0xd0), // 2
+                Color.rgb(0xd8, 0xd8, 0xd8), // 3
+                Color.rgb(0xc8, 0xc8, 0xc8), // 4
+                Color.rgb(0xe0, 0xe0, 0xe0), // 5
+                Color.rgb(0xbf, 0xbf, 0xbf), // 6
+                Color.rgb(0xdf, 0xdf, 0xdf), // 7
+                Color.rgb(0x80, 0x80, 0x80), // 8
+                Color.rgb(0xff, 0xff, 0xff), // 9
+                Color.rgb(0xef, 0xef, 0xef), // 10
+                Color.rgb(0xf5, 0xf5, 0xf5), // 11
+                Color.rgb(0xe6, 0xe6, 0xe6), // 12
+                Color.rgb(0xfa, 0xfa, 0xfa), // 13
+                Color.rgb(0xd6, 0xd6, 0xd6), // 14
+                Color.rgb(0xff, 0xff, 0xff)  // 15
+            )
         )
     )
 

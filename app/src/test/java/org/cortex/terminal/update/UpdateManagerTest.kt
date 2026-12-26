@@ -22,6 +22,23 @@ class UpdateManagerTest {
     }
 
     @Test
+    fun inAppUpdatesComeFromTheForkRepositoryOnly() {
+        assertTrue(
+            UpdateManager.GITHUB_LATEST_RELEASE_URL,
+            UpdateManager.GITHUB_LATEST_RELEASE_URL.startsWith("https://api.github.com/repos/siwakorn-local/cortex/releases/")
+        )
+        assertFalse(UpdateManager.GITHUB_LATEST_RELEASE_URL.contains("ssfuisu"))
+        // The asset names produced by the fork release workflow must be selectable for each ABI.
+        val assets = listOf(
+            UpdateManager.ReleaseAsset("Cortex-arm64-v8a-signed.apk", "u64", 1),
+            UpdateManager.ReleaseAsset("Cortex-armeabi-v7a-signed.apk", "u32", 1),
+            UpdateManager.ReleaseAsset("SHA256SUMS", "sums", 1)
+        )
+        assertEquals("u64", UpdateManager.selectPreferredAsset(assets, true)?.downloadUrl)
+        assertEquals("u32", UpdateManager.selectPreferredAsset(assets, false)?.downloadUrl)
+    }
+
+    @Test
     fun testIsVersionUpgradeRejectsDowngradeAndSameVersion() {
         assertTrue(UpdateManager.isVersionUpgrade(12525L, 12526L))
         assertFalse(UpdateManager.isVersionUpgrade(12526L, 12526L))

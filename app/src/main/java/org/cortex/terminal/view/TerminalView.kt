@@ -42,6 +42,7 @@ import android.widget.TextView
 import android.widget.Toast
 import android.system.Os
 import org.cortex.terminal.R
+import org.cortex.terminal.TerminalAppearance
 import org.cortex.terminal.emulator.KeyMapper
 import org.cortex.terminal.emulator.TerminalBuffer
 import org.cortex.terminal.emulator.TerminalColor
@@ -654,15 +655,49 @@ class TerminalView @JvmOverloads constructor(
     }
 
     /** The text size in sp, as set or changed with two fingers. */
-    var terminalTextSizeSp = 11f
+    var terminalTextSizeSp = TerminalAppearance.DEFAULT_FONT_SIZE_SP
         private set
+
+    private var terminalFontFamily = TerminalAppearance.DEFAULT_FONT_FAMILY
+    private var lineHeightScale = 1f
+    private var letterSpacingEm = TerminalAppearance.DEFAULT_LETTER_SPACING_EM
 
     /** Called with the new size in sp when two fingers changed it, so that it is kept. */
     var onTextSizeChangedByPinch: ((Float) -> Unit)? = null
 
+    /**
+     * Applies the typography preferences without recreating the view: bundled JetBrains Mono or
+     * Android's monospace for Latin, scaled line height and extra spacing between cells. Thai
+     * clusters always keep the bundled Thai font so shaping and tone marks stay correct.
+     */
+    fun applyAppearance(fontFamily: String, lineHeightPercent: Int, letterSpacingEm: Float) {
+        val safeFamily = TerminalAppearance.fontFamily(fontFamily)
+        if (safeFamily != terminalFontFamily) {
+            terminalFontFamily = safeFamily
+            textPaint.typeface = if (safeFamily == TerminalAppearance.FONT_SYSTEM) {
+                Typeface.MONOSPACE
+            } else {
+                try {
+                    Typeface.createFromAsset(context.assets, PRIMARY_FONT_ASSET)
+                } catch (_: Exception) {
+                    Typeface.MONOSPACE
+                }
+            }
+        }
+        lineHeightScale = lineHeightPercent.coerceIn(
+            TerminalAppearance.MIN_LINE_HEIGHT_PERCENT,
+            TerminalAppearance.MAX_LINE_HEIGHT_PERCENT
+        ) / 100f
+        this.letterSpacingEm = TerminalAppearance.letterSpacingEm(letterSpacingEm)
+        measureCharDimensions()
+        updateTerminalDimensions()
+        invalidate()
+    }
+
     fun setTerminalTextSize(sp: Float) {
-        terminalTextSizeSp = sp
-        val px = sp * resources.displayMetrics.density * resources.configuration.fontScale
+        val safeSize = TerminalAppearance.fontSizeSp(sp)
+        terminalTextSizeSp = safeSize
+        val px = safeSize * resources.displayMetrics.density * resources.configuration.fontScale
         textPaint.textSize = px
         thaiPaint.textSize = px
         measureCharDimensions()
@@ -699,17 +734,25 @@ class TerminalView @JvmOverloads constructor(
 
     private fun measureCharDimensions() {
         textPaint.getTextBounds("X", 0, 1, textBounds)
+        // Glyph widths depend on the text size and typeface, so cached block/emoji widths cannot be
+        // kept across a typography change (pinch zoom used to leave some wide glyphs at the old size).
         wideWidths.clear()
-        charWidth = textPaint.measureText("M")
-        isFixedPitch = kotlin.math.abs(textPaint.measureText("i") - charWidth) < 0.01f &&
-            kotlin.math.abs(textPaint.measureText("W") - charWidth) < 0.01f &&
-            kotlin.math.abs(textPaint.measureText(".") - charWidth) < 0.01f
+        val baseWidth = textPaint.measureText("M")
+        isFixedPitch = kotlin.math.abs(textPaint.measureText("i") - baseWidth) < 0.01f &&
+            kotlin.math.abs(textPaint.measureText("W") - baseWidth) < 0.01f &&
+            kotlin.math.abs(textPaint.measureText(".") - baseWidth) < 0.01f
+        // Letter spacing widens the cell advance while glyphs stay anchored at the cell's left.
+        charWidth = baseWidth + textPaint.textSize * letterSpacingEm
         val fontMetrics = textPaint.fontMetrics
         val thaiMetrics = thaiPaint.fontMetrics
         // Keep room for the taller Thai font too: its vowels and tone marks reach above and below
         // the terminal font's line box, so otherwise they would be clipped by the row.
-        charBaseline = -minOf(fontMetrics.top, thaiMetrics.top)
-        charHeight = maxOf(fontMetrics.bottom, thaiMetrics.bottom) + charBaseline
+        val naturalTop = minOf(fontMetrics.top, thaiMetrics.top)
+        val naturalBaseline = -naturalTop
+        val naturalHeight = maxOf(fontMetrics.bottom, thaiMetrics.bottom) + naturalBaseline
+        charHeight = naturalHeight * lineHeightScale
+        // Extra line height becomes leading above and below evenly, keeping glyphs vertically centered.
+        charBaseline = naturalBaseline + (charHeight - naturalHeight) / 2f
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -1716,6 +1759,39 @@ class TerminalView @JvmOverloads constructor(
         invalidate()
     }
 
+    /**
+     * Scrolls the local scrollback by one page, up for older output or down towards the prompt.
+     * Returns true whenever the main screen consumed the key (including at either end or with no
+     * history yet). Returns false when the program is on the alternate screen or wants mouse
+     * events: there is no local scrollback in Kitty, less or vim, so PageUp/PageDown are sent to
+     * the program instead.
+     */
+    fun scrollScrollbackPage(up: Boolean): Boolean {
+        val emulator = session?.emulator ?: return false
+        val buffer = emulator.buffer
+        // Full-screen programs and mouse-reporting apps own PageUp/PageDown themselves.
+        if (buffer.isAlternate || emulator.isMouseTrackingActive) return false
+        clearSelection()
+        clearImeComposing?.invoke()
+        scroller.abortAnimation()
+        removeCallbacks(flingRunnable)
+        scrollRemainder = 0f
+        val history = buffer.history.size
+        if (history > 0) {
+            val page = (rows - 1).coerceAtLeast(1)
+            val maxOffset = history.coerceAtMost(Int.MAX_VALUE / 2)
+            scrollOffset = if (up) {
+                (scrollOffset + page).coerceAtMost(maxOffset)
+            } else {
+                (scrollOffset - page).coerceAtLeast(0)
+            }
+            invalidate()
+        }
+        // Consumed on the main screen even with nothing to scroll or at either end: the shell must
+        // never receive a stray xterm PageUp/PageDown sequence and treat it as history navigation.
+        return true
+    }
+
     /** The text of the selection, for a keyboard that copies it itself; null without one. */
     private fun selectedTerminalText(): String? {
         if (!isSelecting) return null
@@ -2556,6 +2632,15 @@ class TerminalView @JvmOverloads constructor(
         // place in the scrollback stay
         if (event.isSystem) {
             return super.onKeyDown(keyCode, event)
+        }
+        // PageUp/PageDown browse the local scrollback on the main screen; the program only gets
+        // them when it is on the alternate screen or handles mouse events.
+        if ((keyCode == KeyEvent.KEYCODE_PAGE_UP || keyCode == KeyEvent.KEYCODE_PAGE_DOWN) &&
+            !event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed
+        ) {
+            if (scrollScrollbackPage(up = keyCode == KeyEvent.KEYCODE_PAGE_UP)) {
+                return true
+            }
         }
         clearSelection()
         scrollOffset = 0

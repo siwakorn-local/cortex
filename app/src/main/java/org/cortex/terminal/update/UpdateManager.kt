@@ -36,7 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 object UpdateManager {
 
-    private const val GITHUB_LATEST_RELEASE_URL =
+    internal const val GITHUB_LATEST_RELEASE_URL =
         "https://api.github.com/repos/siwakorn-local/cortex/releases/latest"
 
     data class ReleaseAsset(
@@ -131,7 +131,8 @@ object UpdateManager {
                 connection.connectTimeout = 10000
                 connection.readTimeout = 15000
                 connection.setRequestProperty("User-Agent", "Cortex-Terminal-App")
-                connection.setRequestProperty("Accept", "application/vnd.github.v3+json")
+                connection.setRequestProperty("Accept", "application/vnd.github+json")
+                connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
 
                 val responseCode = connection.responseCode
                 if (responseCode != HttpURLConnection.HTTP_OK) {

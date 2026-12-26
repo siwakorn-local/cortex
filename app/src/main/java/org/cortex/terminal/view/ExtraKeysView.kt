@@ -134,8 +134,21 @@ class ExtraKeysView @JvmOverloads constructor(
             ExtraKeysLayout.Special.PASTE -> { { terminalView?.pasteFromClipboard() } }
             ExtraKeysLayout.Special.KEYBOARD -> { { terminalView?.toggleKeyboard() } }
             ExtraKeysLayout.Special.SPACE -> { { terminalView?.sendChar(' ') } }
-            else -> {
-                val keyCode = keyCodeOf(key.special);
+            ExtraKeysLayout.Special.PGUP -> {
+                { if (terminalView?.scrollScrollbackPage(up = true) != true) {
+                    terminalView?.sendKeySequence(KeyEvent.KEYCODE_PAGE_UP)
+                } }
+            }
+            ExtraKeysLayout.Special.PGDN -> {
+                { if (terminalView?.scrollScrollbackPage(up = false) != true) {
+                    terminalView?.sendKeySequence(KeyEvent.KEYCODE_PAGE_DOWN)
+                } }
+            }
+            else -> if (key.special.control != null) {
+                val control = key.special.control!!
+                { terminalView?.let { v -> v.sendChar(control, ctrl = true, alt = v.isAltPressed) } }
+            } else {
+                val keyCode = keyCodeOf(key.special)
                 { terminalView?.sendKeySequence(keyCode) }
             }
         }

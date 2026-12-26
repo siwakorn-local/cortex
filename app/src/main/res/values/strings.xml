@@ -104,6 +104,10 @@
     <string name="pref_cat_appearance">Appearance &amp; Font</string>
     <string name="pref_theme_title">Color Scheme</string>
     <string name="pref_font_size_title">Font Size</string>
+    <string name="pref_font_family_title" translatable="false">Terminal font</string>
+    <string name="pref_font_family_summary" translatable="false">Bundled JetBrains Mono includes Thai input support; system monospace uses Android's monospace font</string>
+    <string name="pref_line_height_title" translatable="false">Line height</string>
+    <string name="pref_letter_spacing_title" translatable="false">Letter spacing</string>
     <string name="pref_side_margin_title">Side margins</string>
     <string name="pref_session_tabs_title">Session tabs</string>
     <string name="pref_session_tabs_summary">A strip above the terminal for switching between sessions and starting new ones</string>
@@ -117,7 +121,7 @@
     <string name="pref_sidebar_top_bar_summary" translatable="false">Place the session sidebar button next to the session tabs; otherwise the keys toolbar menus or edge swipe opens the drawer</string>
     <string name="pref_cat_tools" translatable="false">Tools</string>
     <string name="pref_basic_tools_title" translatable="false">Install basic tools</string>
-    <string name="pref_basic_tools_summary_default" translatable="false">Install curl, ca-certificates, git, nano, unzip, zip, file, python3, openssh-client, tmux and fzf</string>
+    <string name="pref_basic_tools_summary_default" translatable="false">Install curl, ca-certificates, git, nano, unzip, zip, file, python3, openssh-client, tmux, fzf and chafa</string>
     <string name="pref_basic_tools_summary_installed" translatable="false">Basic tools are installed (tap to check or re-run)</string>
     <string name="pref_basic_tools_summary_skipped" translatable="false">Skipped on first launch (tap to install now)</string>
     <string name="pref_basic_tools_summary_running" translatable="false">Installing basic tools…</string>
@@ -131,6 +135,14 @@
     <string name="basic_tools_error_busy" translatable="false">The package manager is busy (another apt or dpkg is running). Close it and tap Retry, or Skip for now.</string>
     <string name="basic_tools_error_network" translatable="false">No network connection. Connect to Wi-Fi or mobile data and tap Retry, or Skip for now.</string>
     <string name="basic_tools_error_failed" translatable="false">Some tools could not be installed. Tap Retry, or Skip and run it again from Settings later.</string>
+    <string name="pref_edit_keys_title" translatable="false">Edit key toolbar</string>
+    <string name="pref_edit_keys_summary" translatable="false">Customize ~/.cortex/keys: reorder, add or remove keys and write custom shortcuts</string>
+    <string name="pref_edit_keys_hint" translatable="false">Leave empty to use the default toolbar</string>
+    <string name="pref_edit_keys_save" translatable="false">Save</string>
+    <string name="pref_edit_keys_default" translatable="false">Restore default</string>
+    <string name="pref_edit_keys_invalid" translatable="false">~/.cortex/keys: %1$s</string>
+    <string name="pref_edit_keys_saved" translatable="false">Key toolbar saved</string>
+    <string name="pref_edit_keys_save_failed" translatable="false">Could not save keys: %1$s</string>
     <string name="pref_edit_layout_title" translatable="false">Edit layout</string>
     <string name="pref_edit_layout_summary" translatable="false">Drag the top and bottom bars to change their height; sizes are saved separately for portrait and landscape</string>
     <string name="layout_edit_title" translatable="false">Drag bar edges to resize</string>

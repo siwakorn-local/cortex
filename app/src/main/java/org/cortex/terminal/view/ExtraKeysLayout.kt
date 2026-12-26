@@ -5,7 +5,9 @@ package org.cortex.terminal.view
  * most [MAX_ROWS]), keys separated by spaces (at most [MAX_KEYS] a row), lines starting with # are
  * comments. A key is
  *  - a name: ESC TAB CTRL ALT UP DOWN LEFT RIGHT HOME END PGUP PGDN INS DEL BKSP ENTER SPACE F1-F12,
- *    or MENU (the session list), FIND (search), PASTE, KEYBOARD (shows or hides it);
+ *    CTRL_A ... CTRL_Z (one-key Ctrl shortcuts), MENU (the session list), FIND (search), PASTE,
+ *    KEYBOARD (shows or hides it); PGUP/PGDN scroll scrollback on the main screen and send the
+ *    xterm Page keys to full-screen programs;
  *  - text in double quotes, typed as it is ("git status\n"; \n is Enter, also \t \e \\ \");
  *  - one or more symbols, typed as they are (| ~ / - ::);
  *  - LABEL=KEY for another label on the button (gs="git status\n", ⇥=TAB).
@@ -14,17 +16,27 @@ object ExtraKeysLayout {
     const val MAX_ROWS = 4
     const val MAX_KEYS = 12
 
-    enum class Special(val label: String) {
+    enum class Special(val label: String, val control: Char? = null) {
         ESC("ESC"), TAB("⇆"), CTRL("CTRL"), ALT("ALT"),
         UP("↑"), DOWN("↓"), LEFT("←"), RIGHT("→"),
         HOME("HOME"), END("END"), PGUP("PGUP"), PGDN("PGDN"),
         INS("INS"), DEL("DEL"), BKSP("⌫"), ENTER("↵"), SPACE("␣"),
         MENU("☰"), FIND("FIND"), PASTE("PASTE"), KEYBOARD("⌨"),
         F1("F1"), F2("F2"), F3("F3"), F4("F4"), F5("F5"), F6("F6"),
-        F7("F7"), F8("F8"), F9("F9"), F10("F10"), F11("F11"), F12("F12");
+        F7("F7"), F8("F8"), F9("F9"), F10("F10"), F11("F11"), F12("F12"),
+        // Explicit one-key control shortcuts (Ctrl+P previous history, Ctrl+N next, Ctrl+U
+        // clear line, Ctrl+W delete word, Ctrl+K kill to end, Ctrl+A/E line ends, ...).
+        CTRL_A("^A", 'a'), CTRL_B("^B", 'b'), CTRL_C("^C", 'c'), CTRL_D("^D", 'd'),
+        CTRL_E("^E", 'e'), CTRL_F("^F", 'f'), CTRL_G("^G", 'g'), CTRL_H("^H", 'h'),
+        CTRL_I("^I", 'i'), CTRL_J("^J", 'j'), CTRL_K("^K", 'k'), CTRL_L("^L", 'l'),
+        CTRL_M("^M", 'm'), CTRL_N("^N", 'n'), CTRL_O("^O", 'o'), CTRL_P("^P", 'p'),
+        CTRL_Q("^Q", 'q'), CTRL_R("^R", 'r'), CTRL_S("^S", 's'), CTRL_T("^T", 't'),
+        CTRL_U("^U", 'u'), CTRL_V("^V", 'v'), CTRL_W("^W", 'w'), CTRL_X("^X", 'x'),
+        CTRL_Y("^Y", 'y'), CTRL_Z("^Z", 'z');
 
         /** Keys that repeat while held. */
-        val repeats: Boolean get() = this == UP || this == DOWN || this == LEFT || this == RIGHT || this == BKSP || this == DEL
+        val repeats: Boolean get() = this == UP || this == DOWN || this == LEFT || this == RIGHT ||
+            this == PGUP || this == PGDN || this == BKSP || this == DEL
     }
 
     sealed class Key {
@@ -46,11 +58,13 @@ object ExtraKeysLayout {
         |#
         |# One row per line (up to 4), keys separated by spaces (up to 12 a row). A key is
         |#   a name:     ESC TAB CTRL ALT UP DOWN LEFT RIGHT HOME END PGUP PGDN INS DEL BKSP ENTER
-        |#               SPACE F1 ... F12, MENU (sessions), FIND (search), PASTE, KEYBOARD
+        |#               SPACE F1 ... F12, MENU (sessions), FIND (search), PASTE, KEYBOARD,
+        |#               CTRL_A ... CTRL_Z (one-key control shortcuts, e.g. CTRL_P / CTRL_N)
         |#   text:       "git status\n" is typed as it is (\n is Enter; also \t \e \\ \")
         |#   symbols:    | ~ / - and the like are typed as they are
         |#   LABEL=KEY:  another label on the button, such as gs="git status\n" or ⇥=TAB
         |#
+        |# PGUP/PGDN scroll scrollback on the main screen; full-screen programs receive Page keys.
         |# Swiping from the left edge opens the sessions and swiping left on these keys opens the
         |# search, also without MENU and FIND.
         |

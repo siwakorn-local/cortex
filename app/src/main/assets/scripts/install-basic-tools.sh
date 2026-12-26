@@ -7,7 +7,7 @@ set -u
 export DEBIAN_FRONTEND=noninteractive
 export DEBCONF_NONINTERACTIVE_SEEN=true
 
-PACKAGES=(curl ca-certificates git nano unzip zip file python3 openssh-client tmux fzf)
+PACKAGES=(curl ca-certificates git nano unzip zip file python3 openssh-client tmux fzf chafa)
 
 emit() {
     printf 'CORTEX_TOOLS_STATUS:%s\n' "$*"

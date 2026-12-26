@@ -24,5 +24,14 @@ class ExtraKeysViewTest {
             "ExtraKeysView must guard performClick with handledByTouch to avoid double-firing",
             content.contains("handledByTouch") && content.contains("v.performClick()")
         )
+        assertTrue(
+            "PGUP/PGDN must try the local scrollback before sending an xterm sequence",
+            content.contains("Special.PGUP ->") && content.contains("scrollScrollbackPage(up = true)") &&
+                content.contains("Special.PGDN ->") && content.contains("scrollScrollbackPage(up = false)")
+        )
+        assertTrue(
+            "one-key Ctrl shortcuts must send their control character with Ctrl",
+            content.contains("key.special.control != null") && content.contains("sendChar(control, ctrl = true")
+        )
     }
 }

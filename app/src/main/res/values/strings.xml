@@ -231,4 +231,42 @@
     <string name="input_panel_keep" translatable="false">Keep after Send</string>
     <string name="input_panel_multiline_title" translatable="false">Send several lines?</string>
     <string name="input_panel_multiline_message" translatable="false">This program has not enabled bracketed paste. Line breaks will be sent as spaces (one line), and nothing is run until you press Enter. Send anyway?</string>
+
+    <string name="pref_cat_graphics" translatable="false">Native graphics</string>
+    <string name="pref_graphics_enabled_title" translatable="false">Enable native inline graphics</string>
+    <string name="pref_graphics_enabled_summary" translatable="false">Decode Kitty, Sixel and iTerm2 images into a Canvas layer over the terminal grid</string>
+    <string name="pref_graphics_protocol_status_title" translatable="false">Protocol status</string>
+    <string name="pref_graphics_protocol_status_summary" translatable="false">Implemented and unit-tested: Kitty APC (_G), Sixel DCS, iTerm2 OSC 1337. Software Canvas rendering; no GPU/kitty file transfer.</string>
+    <string name="pref_graphics_protocol_title" translatable="false">Preferred protocol</string>
+    <string name="pref_graphics_max_dim_title" translatable="false">Maximum image dimension</string>
+    <string name="pref_graphics_memory_title" translatable="false">Image memory limit</string>
+    <string name="pref_graphics_fallback_title" translatable="false">Text fallback</string>
+    <string name="pref_graphics_fallback_summary" translatable="false">Always on: programs such as Chafa can emit ANSI/Unicode text when an image protocol is not requested or graphics are disabled.</string>
+    <string name="pref_graphics_animation_title" translatable="false">Animation</string>
+    <string name="pref_graphics_animation_summary" translatable="false">Not supported in this release: animated GIF/Kitty animation frames show only the first frame.</string>
+    <string name="pref_cat_audio" translatable="false">Audio and alerts</string>
+    <string name="pref_audio_enabled_title" translatable="false">Enable Linux audio bridge</string>
+    <string name="pref_audio_enabled_summary" translatable="false">PulseAudio in the proot rootfs writes s16le stereo PCM to a FIFO; CortexAudio plays it through AudioTrack.</string>
+    <string name="pref_audio_status_title" translatable="false">Backend status</string>
+    <string name="pref_audio_volume_title" translatable="false">Media playback volume</string>
+    <string name="pref_audio_muted_title" translatable="false">Mute media playback</string>
+    <string name="pref_audio_test_title" translatable="false">Test audio bridge</string>
+    <string name="pref_audio_test_summary" translatable="false">Writes a short 880 Hz tone to the FIFO while PulseAudio is running</string>
+    <string name="pref_bell_enabled_title" translatable="false">Terminal bell (BEL)</string>
+    <string name="pref_bell_enabled_summary" translatable="false">Play the configured alert tone on the notification stream, separately from media audio</string>
+    <string name="pref_bell_sound_title" translatable="false">Bell sound</string>
+    <string name="pref_bell_test_title" translatable="false">Test bell sound</string>
+    <string name="pref_notifications_enabled_title" translatable="false">Desktop notifications (OSC 99 / 9 / 777)</string>
+    <string name="pref_notifications_enabled_summary" translatable="false">Post Android notifications and optionally play a separate alert tone. OSC 99 lets unmodified OpenCode/OpenTUI clients notify.</string>
+    <string name="pref_notification_sound_title" translatable="false">Notification sound</string>
+    <string name="pref_notification_volume_title" translatable="false">Alert volume</string>
+    <string name="pref_notification_test_title" translatable="false">Test notification</string>
+    <string name="terminal_notif_channel_name" translatable="false">Terminal notifications</string>
+    <string name="terminal_notif_channel_description" translatable="false">Notifications sent by programs through OSC 99, OSC 9 or OSC 777</string>
+    <string name="terminal_notif_test_title" translatable="false">Cortex test notification</string>
+    <string name="terminal_notif_test_body" translatable="false">Desktop notifications from terminal programs reach Android here.</string>
+    <string name="audio_status_disabled" translatable="false">Disabled in Settings</string>
+    <string name="audio_status_running" translatable="false">Running (PulseAudio socket and process alive)</string>
+    <string name="audio_status_starting" translatable="false">Starting (socket exists, PID not yet confirmed)</string>
+    <string name="audio_status_stopped" translatable="false">Stopped</string>
 </resources>

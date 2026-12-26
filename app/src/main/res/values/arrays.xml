@@ -252,4 +252,78 @@
         <item>0.04</item>
         <item>0.08</item>
     </string-array>
+
+    <string-array name="graphics_protocol_entries" translatable="false">
+        <item>Auto (Kitty / Sixel / iTerm2)</item>
+        <item>Kitty graphics protocol</item>
+        <item>Sixel</item>
+        <item>iTerm2 inline images</item>
+    </string-array>
+
+    <string-array name="graphics_protocol_values" translatable="false">
+        <item>auto</item>
+        <item>kitty</item>
+        <item>sixel</item>
+        <item>iterm2</item>
+    </string-array>
+
+    <string-array name="graphics_max_dim_entries" translatable="false">
+        <item>1024 px</item>
+        <item>2048 px</item>
+        <item>4096 px</item>
+        <item>8192 px</item>
+    </string-array>
+
+    <string-array name="graphics_max_dim_values" translatable="false">
+        <item>1024</item>
+        <item>2048</item>
+        <item>4096</item>
+        <item>8192</item>
+    </string-array>
+
+    <string-array name="graphics_memory_entries" translatable="false">
+        <item>8 MB</item>
+        <item>16 MB</item>
+        <item>32 MB</item>
+        <item>64 MB</item>
+        <item>128 MB</item>
+    </string-array>
+
+    <string-array name="graphics_memory_values" translatable="false">
+        <item>8</item>
+        <item>16</item>
+        <item>32</item>
+        <item>64</item>
+        <item>128</item>
+    </string-array>
+
+    <string-array name="audio_volume_entries" translatable="false">
+        <item>20%</item>
+        <item>40%</item>
+        <item>60%</item>
+        <item>80%</item>
+        <item>100%</item>
+    </string-array>
+
+    <string-array name="audio_volume_values" translatable="false">
+        <item>20</item>
+        <item>40</item>
+        <item>60</item>
+        <item>80</item>
+        <item>100</item>
+    </string-array>
+
+    <string-array name="sound_entries" translatable="false">
+        <item>System beep</item>
+        <item>Chime</item>
+        <item>Click</item>
+        <item>Silent</item>
+    </string-array>
+
+    <string-array name="sound_values" translatable="false">
+        <item>system</item>
+        <item>chime</item>
+        <item>click</item>
+        <item>silent</item>
+    </string-array>
 </resources>

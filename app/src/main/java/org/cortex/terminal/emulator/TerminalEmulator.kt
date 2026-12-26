@@ -23,7 +23,7 @@ class TerminalEmulator(
     private var charBuffer: CharBuffer = CharBuffer.allocate(4096)
 
     private enum class State {
-        NORMAL, ESCAPE, CSI, OSC, CHARSET, STRING_IGNORE
+        NORMAL, ESCAPE, CSI, OSC, CHARSET, STRING_IGNORE, APC, DCS
     }
 
     private var state = State.NORMAL
@@ -50,6 +50,7 @@ class TerminalEmulator(
 
     internal companion object {
         const val MAX_OSC_CHARS = 8192
+        private const val MAX_CONTROL_STRING_CHARS = TerminalGraphics.MAX_KITTY_BASE64_CHARS + 4096
         // base64 of 256 KiB; larger clipboard payloads are dropped instead of truncated.
         const val MAX_OSC52_CHARS = 350_000
         const val MAX_OSC52_BYTES = 256 * 1024
@@ -74,6 +75,12 @@ class TerminalEmulator(
 
     var onTitleChange: ((String) -> Unit)? = null
     var onBell: (() -> Unit)? = null
+    var onNotification: ((id: String, title: String, body: String, sound: String, urgency: Int) -> Unit)? = null
+    var onNotificationClose: ((id: String) -> Unit)? = null
+
+    /** Native inline images (Kitty, Sixel, iTerm2) for this screen. */
+    val graphics = TerminalGraphics()
+    private val oscNotifications = OscNotificationParser()
 
     /** OSC 52: a program asked to put [String] on the clipboard. Called with the emulator lock held. */
     var onClipboardSet: ((String) -> Unit)? = null
@@ -294,23 +301,75 @@ class TerminalEmulator(
             State.CSI -> handleCsi(c)
             State.OSC -> handleOsc(c)
             State.CHARSET -> handleCharset(c)
-            State.STRING_IGNORE -> handleStringIgnore(c)
+            State.STRING_IGNORE, State.APC, State.DCS -> handleControlString(c)
         }
     }
 
     private var stringIgnoreEscaped = false
+    private val controlBuffer = StringBuilder()
+    private var controlOverflow = false
 
-    private fun handleStringIgnore(c: Char) {
-        if (c == '\u0007') {
-            state = State.NORMAL
-            stringIgnoreEscaped = false
-        } else if (c == '\u001b') {
+    private fun startControlString(newState: State) {
+        state = newState
+        stringIgnoreEscaped = false
+        if (newState != State.STRING_IGNORE) {
+            controlBuffer.setLength(0)
+            controlOverflow = false
+        }
+    }
+
+    private fun handleControlString(c: Char) {
+        if (c == '\u001b') {
             stringIgnoreEscaped = true
-        } else if (stringIgnoreEscaped && c == '\\') {
+            return
+        }
+        if (stringIgnoreEscaped) {
+            if (c == '\\') { // ST
+                finishControlString()
+                return
+            }
+            stringIgnoreEscaped = false
+            if (state != State.STRING_IGNORE) {
+                finishControlString()
+                state = State.ESCAPE
+                handleEscape(c)
+                return
+            }
+        }
+        if (c == '\u0007') {
+            finishControlString()
+            return
+        }
+        if (c == '\u0018' || c == '\u001a') { // CAN / SUB cancel
+            controlBuffer.setLength(0)
+            controlOverflow = false
             state = State.NORMAL
-            stringIgnoreEscaped = false
-        } else {
-            stringIgnoreEscaped = false
+            return
+        }
+        if (state == State.APC || state == State.DCS) {
+            if (controlBuffer.length < MAX_CONTROL_STRING_CHARS) controlBuffer.append(c) else controlOverflow = true
+        }
+    }
+
+    private fun finishControlString() {
+        val kind = state
+        val raw = if (kind == State.APC || kind == State.DCS) controlBuffer.toString() else ""
+        val overflow = controlOverflow
+        controlBuffer.setLength(0)
+        controlOverflow = false
+        stringIgnoreEscaped = false
+        state = State.NORMAL
+        if (overflow) return
+        val isAlt = buffer.isAlternate
+        val anchor = if (isAlt) buffer.cursorRow else buffer.history.size + buffer.cursorRow
+        when (kind) {
+            State.APC -> if (raw.startsWith("G")) {
+                graphics.handleKitty(raw, isAlt, anchor, buffer.cursorRow, buffer.cursorCol)
+            }
+            State.DCS -> if (raw.contains('q')) {
+                graphics.handleSixel(raw, isAlt, anchor, buffer.cursorRow, buffer.cursorCol)
+            }
+            else -> {}
         }
     }
 
@@ -415,6 +474,7 @@ class TerminalEmulator(
     /** RIS (ESC c): as a new terminal: also the main screen, cleared, the mouse and the cursor style. */
     private fun fullReset() {
         resetModes()
+        graphics.clear()
         buffer.useAlternateScreen(false)
         buffer.eraseInDisplay(2)
         buffer.cursorRow = 0
@@ -456,11 +516,9 @@ class TerminalEmulator(
                 charsetTarget = c - '('
                 state = State.CHARSET
             }
-            '_', 'P', '^', 'X' -> {
-                // APC (\e_), DCS (\eP), PM (\e^), SOS (\eX)
-                state = State.STRING_IGNORE
-                stringIgnoreEscaped = false
-            }
+            '_' -> startControlString(State.APC) // APC: Kitty graphics
+            'P' -> startControlString(State.DCS) // DCS: Sixel and other device strings
+            '^', 'X' -> startControlString(State.STRING_IGNORE) // PM, SOS
             'c' -> { // Full reset (RIS)
                 fullReset()
                 state = State.NORMAL
@@ -755,7 +813,7 @@ class TerminalEmulator(
                             1 -> isApplicationCursorKeys = true
                             9 -> mouseMode = MouseMode.X10
                             25 -> buffer.isCursorVisible = true
-                            47, 1047, 1049 -> buffer.useAlternateScreen(true)
+                            47, 1047, 1049 -> { buffer.useAlternateScreen(true); graphics.clearAlternateScreen() }
                             1000, 1001 -> mouseMode = MouseMode.VT200
                             1002 -> mouseMode = MouseMode.CELL_MOTION
                             1003 -> mouseMode = MouseMode.ALL_MOTION
@@ -777,7 +835,7 @@ class TerminalEmulator(
                             1 -> isApplicationCursorKeys = false
                             9, 1000, 1001, 1002, 1003 -> mouseMode = MouseMode.OFF
                             25 -> buffer.isCursorVisible = false
-                            47, 1047, 1049 -> buffer.useAlternateScreen(false)
+                            47, 1047, 1049 -> { buffer.useAlternateScreen(false); graphics.clearAlternateScreen() }
                             1004 -> isFocusReportingMode = false
                             1005 -> isMouseUtf8 = false
                             1006 -> isMouseSgr = false
@@ -954,7 +1012,11 @@ class TerminalEmulator(
                 state = State.NORMAL
             }
             else -> {
-                val limit = if (oscBuffer.startsWith("52;")) MAX_OSC52_CHARS else MAX_OSC_CHARS
+                val limit = when {
+                    oscBuffer.startsWith("52;") -> MAX_OSC52_CHARS
+                    oscBuffer.startsWith("1337;File=") -> MAX_CONTROL_STRING_CHARS
+                    else -> MAX_OSC_CHARS
+                }
                 if (oscBuffer.length < limit) {
                     oscBuffer.append(c)
                 } else {
@@ -982,7 +1044,52 @@ class TerminalEmulator(
             // A cut-off payload would be a corrupt link target / clipboard, so these are all-or-nothing.
             "8" -> if (!overflow) handleHyperlink(arg)
             "52" -> if (!overflow) handleClipboard(arg)
+            "99" -> if (!overflow) handleOsc99(arg)
+            "9" -> if (!overflow) handleOsc9(arg)
+            "777" -> if (!overflow) handleOsc777(arg)
             "133" -> handleShellIntegration(arg)
+            "1337" -> if (!overflow) handleOsc1337(arg)
+        }
+    }
+
+    private fun handleOsc99(arg: String) {
+        for (action in oscNotifications.parse(arg)) {
+            when (action) {
+                is OscNotificationParser.Action.Query -> onSendResponse?.invoke(oscNotifications.queryResponse(action.id))
+                is OscNotificationParser.Action.Alive -> onSendResponse?.invoke(oscNotifications.aliveResponse(action.id, action.alive))
+                is OscNotificationParser.Action.Close -> onNotificationClose?.invoke(action.id)
+                is OscNotificationParser.Action.Show -> onNotification?.invoke(
+                    action.id, action.title, action.body, action.sound, action.urgency
+                )
+            }
+        }
+    }
+
+    private fun handleOsc9(arg: String) {
+        // ConEmu subcommands (1;..12;) and 9;4 progress reports are not notifications.
+        val numeric = arg.substringBefore(';').toIntOrNull()
+        if (numeric != null && numeric in 1..12) return
+        if (arg.isBlank()) return
+        onNotification?.invoke("", "Terminal", arg, "system", 1)
+    }
+
+    private fun handleOsc777(arg: String) {
+        // rxvt-unicode: notify;title;body
+        val parts = arg.split(';', limit = 3)
+        if (parts.size < 2 || parts[0] != "notify") return
+        val title = parts.getOrNull(1).orEmpty()
+        val body = parts.getOrNull(2).orEmpty()
+        if (title.isBlank() && body.isBlank()) return
+        onNotification?.invoke("", title.ifBlank { "Terminal" }, body, "system", 1)
+    }
+
+    private fun handleOsc1337(arg: String) {
+        if (arg.startsWith("File=")) {
+            val isAlt = buffer.isAlternate
+            val anchor = if (isAlt) buffer.cursorRow else buffer.history.size + buffer.cursorRow
+            graphics.handleIterm2(arg, isAlt, anchor, buffer.cursorRow, buffer.cursorCol)
+        } else {
+            handleShellIntegration(arg)
         }
     }
 

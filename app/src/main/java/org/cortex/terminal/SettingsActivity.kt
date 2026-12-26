@@ -99,6 +99,8 @@ class SettingsActivity : AppCompatActivity() {
             findPreference<Preference>("desktop_remove")?.isVisible = kind != null
             findPreference<Preference>("install_basic_tools")?.summary =
                 BasicToolsInstaller.statusSummary(requireContext())
+            findPreference<Preference>("audio_status")?.summary =
+                org.cortex.terminal.audio.TerminalAudioManager.statusSummary(requireContext())
         }
 
         override fun onDisplayPreferenceDialog(preference: Preference) {
@@ -234,6 +236,69 @@ class SettingsActivity : AppCompatActivity() {
                     }
                     startActivity(intent)
                 } catch (e: Exception) {}
+                true
+            }
+
+            // Native graphics: limits and protocol selection apply to open sessions immediately.
+            val applyGraphicsLive = {
+                val context = requireContext().applicationContext
+                val all = synchronized(org.cortex.terminal.service.CortexService.getOrCreateSessionManager(context).sessions) {
+                    org.cortex.terminal.service.CortexService.getOrCreateSessionManager(context).sessions.toList()
+                }
+                all.forEach { org.cortex.terminal.audio.TerminalPrefs.applyGraphics(context, it.emulator.graphics) }
+            }
+            listOf(
+                org.cortex.terminal.audio.TerminalPrefs.KEY_GRAPHICS_ENABLED,
+                org.cortex.terminal.audio.TerminalPrefs.KEY_GRAPHICS_PROTOCOL,
+                org.cortex.terminal.audio.TerminalPrefs.KEY_GRAPHICS_MAX_DIM,
+                org.cortex.terminal.audio.TerminalPrefs.KEY_GRAPHICS_MEMORY_MB
+            ).forEach { key ->
+                findPreference<Preference>(key)?.setOnPreferenceChangeListener { _, _ ->
+                    // The value is written after this callback returns; post so we read the new one.
+                    android.os.Handler(android.os.Looper.getMainLooper()).post { applyGraphicsLive() }
+                    true
+                }
+            }
+            listOf(
+                org.cortex.terminal.audio.TerminalPrefs.KEY_AUDIO_ENABLED,
+                org.cortex.terminal.audio.TerminalPrefs.KEY_AUDIO_VOLUME,
+                org.cortex.terminal.audio.TerminalPrefs.KEY_AUDIO_MUTED
+            ).forEach { key ->
+                findPreference<Preference>(key)?.setOnPreferenceChangeListener { _, _ ->
+                    val app = requireContext().applicationContext
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        org.cortex.terminal.audio.TerminalAudioManager.apply(app)
+                        findPreference<Preference>("audio_status")?.summary =
+                            org.cortex.terminal.audio.TerminalAudioManager.statusSummary(app)
+                    }
+                    true
+                }
+            }
+            findPreference<Preference>("audio_test")?.setOnPreferenceClickListener { pref ->
+                val app = requireContext().applicationContext
+                val starting = app.getString(R.string.audio_status_starting)
+                val idle = app.getString(R.string.pref_audio_test_summary)
+                org.cortex.terminal.audio.TerminalAudioManager.test(app)
+                pref.summary = starting
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    pref.summary = idle
+                }, 1200)
+                true
+            }
+            findPreference<Preference>("bell_test")?.setOnPreferenceClickListener {
+                org.cortex.terminal.audio.TerminalFeedback.testBellSound(requireContext())
+                true
+            }
+            findPreference<Preference>("notification_test")?.setOnPreferenceClickListener {
+                val context = requireContext()
+                org.cortex.terminal.audio.TerminalFeedback.showNotification(
+                    context,
+                    "settings-test",
+                    context.getString(R.string.terminal_notif_test_title),
+                    context.getString(R.string.terminal_notif_test_body),
+                    "system",
+                    1
+                )
                 true
             }
 

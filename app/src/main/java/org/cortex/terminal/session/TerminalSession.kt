@@ -2,6 +2,8 @@ package org.cortex.terminal.session
 
 import android.content.Context
 import android.util.Log
+import org.cortex.terminal.audio.TerminalFeedback
+import org.cortex.terminal.audio.TerminalPrefs
 import org.cortex.terminal.emulator.TerminalEmulator
 import org.cortex.terminal.pty.PtyProcess
 import org.cortex.terminal.runtime.BootstrapManager
@@ -61,6 +63,13 @@ class TerminalSession(
         emulator.onSendResponse = { response ->
             write(response)
         }
+        TerminalPrefs.applyGraphics(context, emulator.graphics)
+        emulator.graphics.onResponse = { response -> write(response) }
+        emulator.onBell = { TerminalFeedback.onBell(context) }
+        emulator.onNotification = { id, title, body, sound, urgency ->
+            TerminalFeedback.showNotification(context, id, title, body, sound, urgency)
+        }
+        emulator.onNotificationClose = { id -> TerminalFeedback.closeNotification(context, id) }
 
         try {
             ptyProcess = PtyProcess.create(
@@ -184,6 +193,9 @@ class TerminalSession(
         ptyProcess?.destroy()
         try {
             readerThread?.interrupt()
+        } catch (_: Exception) {}
+        try {
+            emulator.graphics.clear()
         } catch (_: Exception) {}
     }
 }

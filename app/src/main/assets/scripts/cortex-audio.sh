@@ -11,6 +11,7 @@ FIFO="$STATE/audio.fifo"
 SOCK="$STATE/pulse.sock"
 PIDFILE="$STATE/pulse.pid"
 SERVERFILE="$STATE/pulse.server"
+DISABLED="$STATE/audio.disabled"
 THEIRS="module-native-protocol-unix socket=$SOCK"
 
 usage() {
@@ -92,6 +93,9 @@ is_running() {
 
 start_audio() {
     local quiet="${1:-0}"
+    if [ "$quiet" = 1 ] && [ -e "$DISABLED" ]; then
+        return 0
+    fi
     if ! command -v pulseaudio >/dev/null 2>&1; then
         [ "$quiet" = 1 ] && return 1
         echo "pulseaudio is not installed. Run: cortex-audio setup" >&2

@@ -610,6 +610,12 @@ class MainActivity : AppCompatActivity() {
         Chrome.apply(org.cortex.terminal.emulator.TerminalColor.SCHEMES.getValue(org.cortex.terminal.emulator.TerminalColor.currentThemeId))
         terminalView.applyTheme()
         applyChrome()
+        // Native graphics limits/protocol preference apply to every open session immediately.
+        if (::sessionManager.isInitialized) {
+            val all = synchronized(sessionManager.sessions) { sessionManager.sessions.toList() }
+            all.forEach { org.cortex.terminal.audio.TerminalPrefs.applyGraphics(this, it.emulator.graphics) }
+        }
+        org.cortex.terminal.audio.TerminalAudioManager.apply(this)
 
         applyBarHeights()
         applyInterfaceVisibility(prefs)

@@ -83,6 +83,111 @@
             app:title="@string/pref_edit_keys_title" />
     </PreferenceCategory>
 
+
+    <PreferenceCategory app:title="@string/pref_cat_graphics">
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="terminal_graphics_enabled"
+            app:summary="@string/pref_graphics_enabled_summary"
+            app:title="@string/pref_graphics_enabled_title" />
+        <Preference
+            app:key="graphics_protocol_status"
+            app:summary="@string/pref_graphics_protocol_status_summary"
+            app:title="@string/pref_graphics_protocol_status_title" />
+        <ListPreference
+            app:defaultValue="auto"
+            app:entries="@array/graphics_protocol_entries"
+            app:entryValues="@array/graphics_protocol_values"
+            app:key="terminal_graphics_protocol"
+            app:title="@string/pref_graphics_protocol_title"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            app:defaultValue="4096"
+            app:entries="@array/graphics_max_dim_entries"
+            app:entryValues="@array/graphics_max_dim_values"
+            app:key="terminal_graphics_max_dim"
+            app:title="@string/pref_graphics_max_dim_title"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            app:defaultValue="32"
+            app:entries="@array/graphics_memory_entries"
+            app:entryValues="@array/graphics_memory_values"
+            app:key="terminal_graphics_memory_mb"
+            app:title="@string/pref_graphics_memory_title"
+            app:useSimpleSummaryProvider="true" />
+        <Preference
+            app:key="graphics_fallback_status"
+            app:summary="@string/pref_graphics_fallback_summary"
+            app:title="@string/pref_graphics_fallback_title" />
+        <Preference
+            app:key="graphics_animation_status"
+            app:summary="@string/pref_graphics_animation_summary"
+            app:title="@string/pref_graphics_animation_title" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/pref_cat_audio">
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="terminal_audio_enabled"
+            app:summary="@string/pref_audio_enabled_summary"
+            app:title="@string/pref_audio_enabled_title" />
+        <Preference
+            app:key="audio_status"
+            app:title="@string/pref_audio_status_title" />
+        <ListPreference
+            app:defaultValue="100"
+            app:entries="@array/audio_volume_entries"
+            app:entryValues="@array/audio_volume_values"
+            app:key="terminal_audio_volume"
+            app:title="@string/pref_audio_volume_title"
+            app:useSimpleSummaryProvider="true" />
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="terminal_audio_muted"
+            app:title="@string/pref_audio_muted_title" />
+        <Preference
+            app:key="audio_test"
+            app:summary="@string/pref_audio_test_summary"
+            app:title="@string/pref_audio_test_title" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="terminal_bell_enabled"
+            app:summary="@string/pref_bell_enabled_summary"
+            app:title="@string/pref_bell_enabled_title" />
+        <ListPreference
+            app:defaultValue="system"
+            app:entries="@array/sound_entries"
+            app:entryValues="@array/sound_values"
+            app:key="terminal_bell_sound"
+            app:title="@string/pref_bell_sound_title"
+            app:useSimpleSummaryProvider="true" />
+        <Preference
+            app:key="bell_test"
+            app:title="@string/pref_bell_test_title" />
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="terminal_notifications_enabled"
+            app:summary="@string/pref_notifications_enabled_summary"
+            app:title="@string/pref_notifications_enabled_title" />
+        <ListPreference
+            app:defaultValue="system"
+            app:entries="@array/sound_entries"
+            app:entryValues="@array/sound_values"
+            app:key="terminal_notification_sound"
+            app:title="@string/pref_notification_sound_title"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            app:defaultValue="80"
+            app:entries="@array/audio_volume_entries"
+            app:entryValues="@array/audio_volume_values"
+            app:key="terminal_notification_volume"
+            app:title="@string/pref_notification_volume_title"
+            app:useSimpleSummaryProvider="true" />
+        <Preference
+            app:key="notification_test"
+            app:title="@string/pref_notification_test_title" />
+    </PreferenceCategory>
+
     <PreferenceCategory app:title="@string/pref_cat_tools">
         <Preference
             app:key="install_basic_tools"

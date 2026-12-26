@@ -27,7 +27,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.preference.PreferenceManager
 import org.cortex.terminal.R
 import org.cortex.terminal.emulator.TerminalColor
-import org.cortex.terminal.service.CortexAudio
 import org.cortex.terminal.service.CortexService
 import org.cortex.terminal.view.Chrome
 import kotlin.concurrent.thread
@@ -281,7 +280,7 @@ class DesktopActivity : AppCompatActivity() {
                     started = true
                     desktop.requestFocus()
                     sendClipboard()
-                    CortexAudio.start(DesktopAddon.audioPipe(app))
+                    org.cortex.terminal.audio.TerminalAudioManager.ensureForDesktop(app)
                 }
             }
         }

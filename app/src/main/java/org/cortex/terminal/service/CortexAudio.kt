@@ -15,6 +15,7 @@ import java.io.FileDescriptor
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.roundToInt
 
 /**
  * Shared sound playback bridge for both CLI sessions and the Desktop UI.
@@ -37,6 +38,20 @@ object CortexAudio {
 
     private val lock = Any()
     private var current: Worker? = null
+
+    @Volatile
+    private var outputVolume = 1f
+
+    @Volatile
+    private var outputMuted = false
+
+    /** Applies the Audio setting to PCM on its way to AudioTrack (0..1 gain, or muted silence). */
+    fun setOutput(volume: Float, muted: Boolean) {
+        outputVolume = if (volume.isFinite()) volume.coerceIn(0f, 1f) else 1f
+        outputMuted = muted
+    }
+
+    internal fun isRunning(): Boolean = synchronized(lock) { current?.thread?.isAlive == true }
 
     /**
      * One reader of the pipe. Each has its own "active" flag and wake-up pipe: one that is being
@@ -224,6 +239,18 @@ object CortexAudio {
 
     /** Writes all of [len] bytes; a negative result (the track failed) is thrown as [TrackFailed]. */
     private fun writeFully(track: AudioTrack, data: ByteArray, offset: Int, len: Int) {
+        val gain = if (outputMuted) 0f else outputVolume
+        if (gain != 1f) {
+            var i = offset
+            val end = offset + len
+            while (i + 1 < end) {
+                val sample = ((data[i].toInt() and 0xff) or (data[i + 1].toInt() shl 8)).toShort().toInt()
+                val scaled = (sample * gain).roundToInt().coerceIn(-32768, 32767)
+                data[i] = (scaled and 0xff).toByte()
+                data[i + 1] = ((scaled shr 8) and 0xff).toByte()
+                i += 2
+            }
+        }
         var done = 0
         var stalls = 0
         while (done < len) {

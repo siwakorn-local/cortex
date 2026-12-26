@@ -373,6 +373,9 @@ class TerminalView @JvmOverloads constructor(
     var scrollOffset = 0
         private set
 
+    /** Software image layer; inline graphics are painted over the text grid inside onDraw. */
+    private val inlineImagePaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+
     val historySize: Int
         get() = session?.emulator?.buffer?.history?.size ?: 0
 
@@ -813,6 +816,23 @@ class TerminalView @JvmOverloads constructor(
                     val n = min(cols, row.cols)
                     drawRowBackground(canvas, row, bufferRow, n, y, sel)
                     drawRowText(canvas, row, bufferRow, n, y, sel)
+                }
+
+                // Native inline graphics (Kitty/Sixel/iTerm2) live in the same Canvas pipeline as
+                // the text grid and clip to the visible terminal cells.
+                val inline = emulator.graphics.visiblePlacements(historyLines, scrollOffset, buffer.isAlternate, rows)
+                if (inline.isNotEmpty()) {
+                    val clipSave = canvas.save()
+                    canvas.clipRect(0f, 0f, cols * charWidth, rows * charHeight)
+                    for (item in inline) {
+                        if (item.bitmap.isRecycled) continue
+                        val left = item.col * charWidth
+                        val top = item.drawRow * charHeight
+                        val right = left + item.cols * charWidth
+                        val bottom = top + item.rows * charHeight
+                        canvas.drawBitmap(item.bitmap, null, RectF(left, top, right, bottom), inlineImagePaint)
+                    }
+                    canvas.restoreToCount(clipSave)
                 }
 
                 // Draw selection pin handles

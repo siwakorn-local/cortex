@@ -4,6 +4,34 @@ What changed in each version of Cortex Terminal, newest first. The release workf
 of a GitHub release from the section of its version here. Older versions are described on the
 [GitHub releases](https://github.com/ssfuisu/cortex/releases) page.
 
+## 1.30.13.3 (2026-12-26)
+
+Fork feature release: native inline graphics, terminal feedback and audio settings.
+
+### Added
+- **Native inline graphics (experimental)**: Kitty graphics (`APC _G`, chunked Base64, raw
+  RGB/RGBA `f=24`/`f=32` and PNG/JPEG/WebP/GIF `f=100`), Sixel (`DCS q`) and iTerm2 inline images
+  (`OSC 1337;File=`). Images are decoded to bounded Bitmaps and drawn in the existing Canvas
+  pipeline, scroll with history, clip to the terminal grid and are evicted under image/memory
+  limits. Settings has enable, protocol preference, max dimension and memory budget controls.
+- **Terminal notifications and bell**: BEL and OSC 99/9/777 notifications use a separate Android
+  notification channel and tone generator, with independent enable switches, sound choice,
+  volume, rate limiting and test buttons. OSC 99 capability query, chunked/Base64 title/body,
+  silent, close and alive are answered, so unmodified OpenCode can use notifications when its
+  `notifications` option is enabled.
+- **Linux audio bridge controls**: enable, volume and mute settings applied to the existing
+  FIFO→AudioTrack bridge and PulseAudio script, idempotent lifecycle, `audio.disabled` marker so
+  login shells do not auto-start the server while disabled, status reporting and a PCM test tone.
+- Unit tests for the Sixel decoder, OSC 99 parser and tone rate limiter.
+
+### Known limitations
+- Native graphics are software-rendered and experimentally verified by decoder/unit tests and
+  `chafa` output inspection; animated images, Kitty file/SHM transfer and reselecting images on
+  resize are not supported. GIFs show the first frame. Custom accent/palette editor and split
+  terminals are not implemented yet.
+- Physical-device verification of audio playback, notification permission and OpenCode
+  notifications is still required.
+
 ## 1.30.13.2 (2026-12-26)
 
 Fork maintenance release with the reported terminal fixes and toolbar/theme polish.

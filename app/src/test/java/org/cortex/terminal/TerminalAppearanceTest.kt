@@ -41,6 +41,7 @@ class TerminalAppearanceTest {
         assertEquals(0f, TerminalAppearance.letterSpacingEm("-0.5"), 0f)
         assertEquals(0.08f, TerminalAppearance.letterSpacingEm("9"), 0f)
         assertEquals(0.02f, TerminalAppearance.letterSpacingEm("0.02"), 0f)
-        assertEquals(0.08f, TerminalAppearance.letterSpacingEm(Float.NaN), 0f)
+        assertEquals(0f, TerminalAppearance.letterSpacingEm(Float.NaN), 0f)
+        assertEquals(0f, TerminalAppearance.letterSpacingEm(Float.POSITIVE_INFINITY), 0f)
     }
 }

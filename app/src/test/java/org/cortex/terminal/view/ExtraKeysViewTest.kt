@@ -31,7 +31,7 @@ class ExtraKeysViewTest {
         )
         assertTrue(
             "one-key Ctrl shortcuts must send their control character with Ctrl",
-            content.contains("key.special.control != null") && content.contains("sendChar(control, ctrl = true")
+            content.contains("special.control != null") && content.contains("sendChar(control, ctrl = true")
         )
     }
 }

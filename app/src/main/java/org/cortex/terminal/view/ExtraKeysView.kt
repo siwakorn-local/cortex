@@ -120,36 +120,52 @@ class ExtraKeysView @JvmOverloads constructor(
             it == ExtraKeysLayout.Special.CTRL || it == ExtraKeysLayout.Special.ALT
         }
 
-    private fun actionFor(key: ExtraKeysLayout.Key): () -> Any? = when (key) {
-        is ExtraKeysLayout.TextKey -> {
-            val text = key.text
-            // One character goes through CTRL and ALT (CTRL then c is Ctrl+C), more are typed as they are
-            if (text.length == 1) { { terminalView?.sendChar(text[0]) } } else { { terminalView?.sendText(text) } }
-        }
-        is ExtraKeysLayout.SpecialKey -> when (key.special) {
-            ExtraKeysLayout.Special.CTRL -> { { toggleCtrl() } }
-            ExtraKeysLayout.Special.ALT -> { { toggleAlt() } }
-            ExtraKeysLayout.Special.MENU -> { { onMenuClick?.invoke() } }
-            ExtraKeysLayout.Special.FIND -> { { onSearchToggle?.invoke() } }
-            ExtraKeysLayout.Special.PASTE -> { { terminalView?.pasteFromClipboard() } }
-            ExtraKeysLayout.Special.KEYBOARD -> { { terminalView?.toggleKeyboard() } }
-            ExtraKeysLayout.Special.SPACE -> { { terminalView?.sendChar(' ') } }
-            ExtraKeysLayout.Special.PGUP -> { ->
-                if (terminalView?.scrollScrollbackPage(up = true) != true) {
-                    terminalView?.sendKeySequence(KeyEvent.KEYCODE_PAGE_UP)
+    private fun actionFor(key: ExtraKeysLayout.Key): () -> Any? {
+        return when (key) {
+            is ExtraKeysLayout.TextKey -> {
+                val text = key.text
+                // One character goes through CTRL and ALT (CTRL then c is Ctrl+C), more are typed as they are
+                if (text.length == 1) {
+                    ({ terminalView?.sendChar(text[0]) })
+                } else {
+                    ({ terminalView?.sendText(text) })
                 }
             }
-            ExtraKeysLayout.Special.PGDN -> { ->
-                if (terminalView?.scrollScrollbackPage(up = false) != true) {
-                    terminalView?.sendKeySequence(KeyEvent.KEYCODE_PAGE_DOWN)
+            is ExtraKeysLayout.SpecialKey -> {
+                val special = key.special
+                if (special == ExtraKeysLayout.Special.CTRL) {
+                    ({ toggleCtrl() })
+                } else if (special == ExtraKeysLayout.Special.ALT) {
+                    ({ toggleAlt() })
+                } else if (special == ExtraKeysLayout.Special.MENU) {
+                    ({ onMenuClick?.invoke() })
+                } else if (special == ExtraKeysLayout.Special.FIND) {
+                    ({ onSearchToggle?.invoke() })
+                } else if (special == ExtraKeysLayout.Special.PASTE) {
+                    ({ terminalView?.pasteFromClipboard() })
+                } else if (special == ExtraKeysLayout.Special.KEYBOARD) {
+                    ({ terminalView?.toggleKeyboard() })
+                } else if (special == ExtraKeysLayout.Special.SPACE) {
+                    ({ terminalView?.sendChar(' ') })
+                } else if (special == ExtraKeysLayout.Special.PGUP) {
+                    ({
+                        if (terminalView?.scrollScrollbackPage(up = true) != true) {
+                            terminalView?.sendKeySequence(KeyEvent.KEYCODE_PAGE_UP)
+                        }
+                    })
+                } else if (special == ExtraKeysLayout.Special.PGDN) {
+                    ({
+                        if (terminalView?.scrollScrollbackPage(up = false) != true) {
+                            terminalView?.sendKeySequence(KeyEvent.KEYCODE_PAGE_DOWN)
+                        }
+                    })
+                } else if (special.control != null) {
+                    val control = special.control
+                    ({ terminalView?.let { v -> v.sendChar(control, ctrl = true, alt = v.isAltPressed) } })
+                } else {
+                    val keyCode = keyCodeOf(special)
+                    ({ terminalView?.sendKeySequence(keyCode) })
                 }
-            }
-            else -> if (key.special.control != null) {
-                val control = key.special.control!!
-                { -> terminalView?.let { v -> v.sendChar(control, ctrl = true, alt = v.isAltPressed) } }
-            } else {
-                val keyCode = keyCodeOf(key.special)
-                { -> terminalView?.sendKeySequence(keyCode) }
             }
         }
     }

@@ -105,7 +105,7 @@
     <string name="pref_theme_title">Color Scheme</string>
     <string name="pref_font_size_title">Font Size</string>
     <string name="pref_font_family_title" translatable="false">Terminal font</string>
-    <string name="pref_font_family_summary" translatable="false">Bundled JetBrains Mono includes Thai input support; system monospace uses Android's monospace font</string>
+    <string name="pref_font_family_summary" translatable="false">Bundled JetBrains Mono for Latin, with bundled Thai glyphs; system follows Android\'s monospace font and still uses the bundled Thai glyphs</string>
     <string name="pref_line_height_title" translatable="false">Line height</string>
     <string name="pref_letter_spacing_title" translatable="false">Letter spacing</string>
     <string name="pref_side_margin_title">Side margins</string>

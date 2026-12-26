@@ -4,6 +4,31 @@ What changed in each version of Cortex Terminal, newest first. The release workf
 of a GitHub release from the section of its version here. Older versions are described on the
 [GitHub releases](https://github.com/ssfuisu/cortex/releases) page.
 
+## 1.30.13.2 (2026-12-26)
+
+Fork maintenance release with the reported terminal fixes and toolbar/theme polish.
+
+### Fixed
+
+- **PageUp/PageDown no longer act as shell history navigation**: the `PGUP`/`PGDN` toolbar keys and
+  hardware PageUp/PageDown scroll Cortex's own scrollback on the main screen. The key is consumed
+  even with no history or at either end, so no stray xterm sequence reaches the shell. Full-screen
+  programs and mouse-tracking applications still receive the Page keys.
+- **Session sidebar button defaults to the top bar** for fresh installs; an explicit saved choice
+  is respected.
+- **In-app updates use the fork release feed** (`siwakorn-local/cortex`), never upstream.
+- **Typography and theme settings** apply live without restarting sessions.
+- **Escaped font summary string** so release resource compilation succeeds.
+
+### Added
+
+- `CTRL_A` … `CTRL_Z` one-key control shortcuts in `~/.cortex/keys`.
+- Five Cortex color schemes: Cortex Dark, Cortex Sakura, Cortex Jade, Cortex Midnight, Cortex Mono.
+- Font family (bundled JetBrains Mono / system monospace), line-height and letter-spacing settings.
+- In-app key toolbar editor in Settings with parser validation and restore-defaults.
+- `chafa` in the basic tools installer.
+- Unit tests for the above, including fork update URL/asset selection.
+
 ## 1.30.13.1 (2026-12-26)
 
 Cortex Fork release, based on upstream Cortex v1.30.13. Signed with the fork's persistent release

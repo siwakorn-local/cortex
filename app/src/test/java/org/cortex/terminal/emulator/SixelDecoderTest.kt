@@ -11,7 +11,7 @@ class SixelDecoderTest {
     fun decodesRgbRegistersAndSixelBands() {
         // Red register 0, green register 1. Two red columns (repeat 2) fill the first 6-pixel band;
         // after '-' a green bit in row 0 of the next band is drawn.
-        val data = "#0;2;100;0;0#1;2;0;100;0!2~-#1!2@"
+        val data = "#0;2;100;0;0#1;2;0;100;0#0!2~-#1!2@"
         val image = SixelDecoder.decode(data)!!
         assertEquals(2, image.width)
         assertEquals(7, image.height)

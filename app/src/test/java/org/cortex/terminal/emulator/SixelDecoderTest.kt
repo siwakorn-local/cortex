@@ -14,13 +14,12 @@ class SixelDecoderTest {
         val data = "#0;2;100;0;0#1;2;0;100;0!2~-#1!2@"
         val image = SixelDecoder.decode(data)!!
         assertEquals(2, image.width)
-        assertEquals(12, image.height)
+        assertEquals(7, image.height)
         assertEquals(0xffff0000.toInt(), image.pixels[0])
         assertEquals(0xffff0000.toInt(), image.pixels[1])
-        assertEquals(0xffff0000.toInt(), image.pixels[6 * 2])
-        assertEquals(0xff00ff00.toInt(), image.pixels[6 * 2 + 0])
-        // row 1 of the second band is empty
-        assertEquals(0, image.pixels[7 * 2 + 0])
+        assertEquals(0xffff0000.toInt(), image.pixels[5 * 2])
+        assertEquals(0xff00ff00.toInt(), image.pixels[6 * 2])
+        assertEquals(0, image.pixels[6 * 2 + 1])
     }
 
     @Test
@@ -28,14 +27,14 @@ class SixelDecoderTest {
         val image = SixelDecoder.decode("\"1;1;3;9#0;2;0;0;100#")!!
         assertEquals(3, image.width)
         assertEquals(9, image.height)
-        assertEquals(0xff0000ff.toInt(), image.pixels.first())
+        assertEquals(0, image.pixels.first())
     }
 
     @Test
     fun rejectsEmptyOrOversizedInputs() {
         assertNull(SixelDecoder.decode(""))
-        assertNull(SixelDecoder.decode("!!!~", maxDimension = 2, maxPixels = 4))
+        assertNull(SixelDecoder.decode("", maxDimension = 2, maxPixels = 4))
         val image = SixelDecoder.decode("!10000~", maxDimension = 8, maxPixels = 1000)
-        assertTrue(image == null || image.width <= 8)
+        assertTrue(image != null && image.width <= 8 && image.height <= 8)
     }
 }

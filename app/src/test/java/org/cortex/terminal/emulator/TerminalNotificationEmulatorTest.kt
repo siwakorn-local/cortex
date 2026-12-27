@@ -29,7 +29,7 @@ class TerminalNotificationEmulatorTest {
         assertTrue(replies[0].startsWith("${esc}]99;i=opentui-notifications:p=?;"))
         assertTrue(replies[0].contains("p=title,body"))
 
-        e.feed("${esc}]99;i=job7:p=title;Build$st")
+        e.feed("${esc}]99;i=job7:p=title:d=0;Build$st")
         assertEquals(0, shown.size)
         e.feed("${esc}]99;i=job7:p=body:d=1;done$st")
         assertEquals(listOf(listOf("job7", "Build", "done", "system", 1)), shown)

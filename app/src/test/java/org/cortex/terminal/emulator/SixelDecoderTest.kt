@@ -19,7 +19,7 @@ class SixelDecoderTest {
         assertEquals(0xffff0000.toInt(), image.pixels[1])
         assertEquals(0xffff0000.toInt(), image.pixels[5 * 2])
         assertEquals(0xff00ff00.toInt(), image.pixels[6 * 2])
-        assertEquals(0, image.pixels[6 * 2 + 1])
+        assertEquals(0xff00ff00.toInt(), image.pixels[6 * 2 + 1])
     }
 
     @Test

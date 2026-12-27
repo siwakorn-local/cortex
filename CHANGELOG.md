@@ -4,6 +4,27 @@ What changed in each version of Cortex Terminal, newest first. The release workf
 of a GitHub release from the section of its version here. Older versions are described on the
 [GitHub releases](https://github.com/ssfuisu/cortex/releases) page.
 
+## 1.30.13.4 (2026-12-27)
+
+Fork release with the native graphics and audio integration build and test fixes.
+
+### Fixed
+- Sixel decoder unit test now selects the red register before the first band and expects both
+  repeated cells in the second band, matching the decoder output.
+- OSC 99 notification test sends the title chunk with `d=0` before the final body chunk.
+
+### Included from 1.30.13.3
+- Kitty graphics (chunked raw RGB/RGBA and PNG/JPEG/WebP/GIF), Sixel and iTerm2 inline image
+  decoding rendered in the existing Canvas pipeline with scroll, clipping, limits and cleanup.
+- OSC 99/9/777 + BEL terminal feedback with separate Android notifications, configurable sounds,
+  volume, mute and rate limiting; Graphics and Audio settings with status and test actions.
+- Existing FIFO→AudioTrack PulseAudio bridge controls with `audio.disabled` auto-start gating,
+  volume/mute scaling, PCM test tone and lifecycle cleanup.
+
+### Known limitations
+- Animation, Kitty file/SHM transmission and advanced cropping remain experimental/unsupported;
+  physical-device playback/visual verification is still required.
+
 ## 1.30.13.3 (2026-12-26)
 
 Fork feature release: native inline graphics, terminal feedback and audio settings.
